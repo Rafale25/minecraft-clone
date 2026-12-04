@@ -15,8 +15,9 @@ layout (location = 1) uniform sampler2D u_bloomBlur;
 //     return hdrColor;
 // }
 
-vec3 upsample(sampler2D samplerTexture, vec2 texcoords, float aspectRatio, float filterRadius=0.00085)
+vec3 upsample(sampler2D samplerTexture, vec2 texcoords, float aspectRatio)
 {
+    const float filterRadius=0.00085;
     // The filter kernel is applied with a radius, specified in texture
     // coordinates, so that the radius will vary across mip resolutions.
     float x = filterRadius;
