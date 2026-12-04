@@ -2,6 +2,7 @@
 #include "Context.hpp"
 #include "GameView.hpp"
 #include "Logger.hpp"
+#include <string.h>
 
 // #include "toml.hpp"
 
@@ -23,12 +24,19 @@ int main(int argc, char** argv)
     //     std::cerr << "Parsing failed:\n" << err << "\n";
     //     return 1;
     // }
-    global_argc = 4;//argc;
+    global_argc = argc;
     global_argv = argv;
+
+    if (global_argc == 2) {
+        if (strcmp(global_argv[1], "--help") == 0 || strcmp(global_argv[1], "-h") == 0) {
+            logI("Minecraft_Clone [ip] [port] [render distance]");
+            return 0;
+        }
+    }
 
     if (global_argc < 4) {
         logE("Please enter ip, port and render distance in command line argument");
-        // return -1;
+        return -1;
     }
 
     Context ctx(SCR_WIDTH, SCR_HEIGHT, TITLE, 0, 4);
