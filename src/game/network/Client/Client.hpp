@@ -10,6 +10,7 @@
 #include <thread>
 #include <mutex>
 #include <deque>
+#include <vector>
 
 class World;
 struct Chunk;

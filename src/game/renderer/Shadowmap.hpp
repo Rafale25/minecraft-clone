@@ -4,6 +4,7 @@
 #include "Texture.hpp"
 #include <glm/detail/type_mat4x4.hpp>
 #include <array>
+#include <vector>
 
 class Camera;
 class Context;

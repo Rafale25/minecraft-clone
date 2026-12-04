@@ -1,5 +1,6 @@
 #include "Frustum.hpp"
 #include "AABB.hpp"
+#include <vector>
 
 // https://iquilezles.org/articles/frustumcorrect/
 bool isAABBOnFrustum(const AABB& aabb, const Frustum& f)
