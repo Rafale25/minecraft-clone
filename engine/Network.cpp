@@ -86,7 +86,7 @@ int NetworkConnection::connectToServer(const char *ip, int port) {
     service.sin_port = htons(port);  // Choose a port number
 
     if (connect(m_socket, (SOCKADDR*)&service, sizeof(service)) == SOCKET_ERROR) {
-        // std::cout << "Client: connect() - Failed to connect: " << WSAGetLastError() << std::endl;
+        // logE("Client: connect() - Failed to connect: {}", WSAGetLastError());
         WSACleanup();
         return -1;
     } else {

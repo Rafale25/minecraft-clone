@@ -14,11 +14,14 @@ void Client::init(std::vector<std::string>& tchat, const char* ip, int32_t port)
     m_tchat = &tchat;
 
     if (m_client.init() == 0) { // success
-        logI("Connection initialized successfully");
+        logI("Network initialized successfully");
     }
 
     if (m_client.connectToServer(ip, port) == 0) {
         logI("Connected to server {}:{}", ip, port);
+    } else {
+        logE("Couldn't connect to server: {}:{}", ip, port);
+        exit(-1);
     }
 
     sendClientMetadataPacket(GameState::getRenderDistance(), "Rafale25");
