@@ -75,7 +75,7 @@ target_link_libraries(${PROJECT_NAME} PUBLIC
     imgui
 )
 
-IF ((WIN32 AND MSVC))
+IF (WIN32)
     target_compile_definitions(${PROJECT_NAME} PUBLIC NOMINMAX WIN32_LEAN_AND_MEAN) # Removes a lot of includes from windows.h and less namespace pollution
 ENDIF()
 
