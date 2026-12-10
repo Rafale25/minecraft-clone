@@ -90,81 +90,61 @@ void Client::decodePacketIdentification(ByteBuffer buffer)
 void Client::decodePacketAddEntity(ByteBuffer buffer)
 {
     Client& client = Client::instance();
-
     Packet::Server::AddEntity packet = readAddEntityPacket(buffer);
 
-    client.m_taskQueue.push_safe([=]() {
-        Entity e{packet.id, packet.position};
-        // e.transform.rotation.y = yaw;
-        // e.transform.rotation.x = pitch;
-        e.name = std::string(packet.name);
-        World::instance().addEntity(e);
-    } );
+    if (client.callbackAddEntity != nullptr)
+        client.callbackAddEntity(packet);
 }
 
 void Client::decodePacketRemoveEntity(ByteBuffer buffer)
 {
     Client& client = Client::instance();
-
     int32_t entity_id = buffer.getInt();
-    client.m_taskQueue.push_safe([=]() {
-        World::instance().removeEntity(entity_id);
-    });
+    Packet::Server::RemoveEntity packet = { entity_id };
+
+    if (client.callbackRemoveEntity != nullptr)
+        client.callbackRemoveEntity(packet);
 }
 
 void Client::decodePacketUpdateEntity(ByteBuffer buffer)
 {
     Client& client = Client::instance();
-
     Packet::Server::UpdateEntity packet = readUpdateEntityPacket(buffer);
 
-    client.m_taskQueue.push_safe([=]() {
-        World::instance().setEntityTransform(packet.entity_id, packet.position, packet.yaw, packet.pitch);
-    } );
+    if (client.callbackUpdateEntity != nullptr)
+        client.callbackUpdateEntity(packet);
 }
 
 void Client::decodePacketChunk(ByteBuffer buffer)
 {
     Client& client = Client::instance();
-
     auto* chunk_data = readChunkPacket(buffer);
 
-    const std::lock_guard<std::mutex> lock(client.m_newChunksMutex);
-
-    // Replace chunk if already in new chunk list to reduce charge on mainthread //
-    auto it = std::find_if(client.m_newChunks.begin(), client.m_newChunks.end(), [&](const auto& chunk){ return chunk->pos == chunk_data->pos; });
-    if (it != client.m_newChunks.end()) {
-        delete *it;
-        *it = chunk_data;
-    } else {
-        client.m_newChunks.push_front(chunk_data);
-    }
+    if (client.callbackChunk != nullptr)
+        client.callbackChunk(chunk_data);
 }
 
 void Client::decodePacketMonotypeChunk(ByteBuffer buffer)
 {
     Client& client = Client::instance();
+    auto* packet = readFullMonoChunkPacket(buffer);
 
-    auto* chunk_data = readFullMonoChunkPacket(buffer);
-    const std::lock_guard<std::mutex> lock(client.m_newChunksMutex);
-    client.m_newChunks.push_front(chunk_data);
+    if (client.callbackMonotypeChunk != nullptr)
+        client.callbackMonotypeChunk(packet);
 }
 
 void Client::decodePacketEntityMetadata(ByteBuffer buffer)
 {
     Client& client = Client::instance();
-
     Packet::Server::UpdateEntityMetadata packet = readUpdateEntityMetadata(buffer);
 
-    client.m_taskQueue.push_safe([=]() {
-        World::instance().setEntityName(packet.entity_id, std::string(packet.name));
-    });
+    if (client.callbackEntityMetadata != nullptr)
+        client.callbackEntityMetadata(packet);
 }
 
 void Client::decodePacketChatMessage(ByteBuffer buffer)
 {
     Client& client = Client::instance();
-
     std::string str = std::string((char*)buffer.getPtr(), 4096);
 
     // Removes '&[]' from message //

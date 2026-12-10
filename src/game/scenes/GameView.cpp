@@ -33,6 +33,54 @@ GameView::GameView(Context& ctx): View(ctx)
     m_scriptManager.refresh();
     m_scriptManager.init(m_camera, *this);
 
+    client.setCallbackAddEntity([&](auto packet) {
+        client.m_taskQueue.push_safe([=]() {
+            Entity e{packet.id, packet.position};
+            // e.transform.rotation.y = yaw;
+            // e.transform.rotation.x = pitch;
+            e.name = std::string(packet.name);
+            World::instance().addEntity(e);
+        } );
+    });
+
+    client.setCallbackRemoveEntity([&](auto packet){
+        client.m_taskQueue.push_safe([=]() {
+            World::instance().removeEntity(packet.entity_id);
+        });
+    });
+
+    client.setCallbackUpdateEntity([&](auto packet) {
+        // World::instance().setEntityTransform(packet.entity_id, packet.position, packet.yaw, packet.pitch);
+        client.m_taskQueue.push_safe([=]() {
+            World::instance().setEntityTransform(packet.entity_id, packet.position, packet.yaw, packet.pitch);
+        } );
+    });
+
+    client.setCallbackChunk([&](auto* packet) {
+        const std::lock_guard<std::mutex> lock(client.m_newChunksMutex);
+
+        // Replace chunk if already in new chunk list to reduce charge on mainthread //
+        auto it = std::find_if(client.m_newChunks.begin(), client.m_newChunks.end(), [&](const auto& chunk){ return chunk->pos == packet->pos; });
+        if (it != client.m_newChunks.end()) {
+            delete *it;
+            *it = packet;
+        } else {
+            client.m_newChunks.push_front(packet);
+        }
+    });
+
+    client.setCallbackMonotypeChunk([&](auto* packet) {
+        const std::lock_guard<std::mutex> lock(client.m_newChunksMutex);
+        client.m_newChunks.push_front(packet);
+    });
+
+    client.setCallbackEntityMetadata([&](auto packet) {
+        // World::instance().setEntityName(packet.entity_id, std::string(packet.name));
+        client.m_taskQueue.push_safe([=]() {
+            World::instance().setEntityName(packet.entity_id, std::string(packet.name));
+        });
+    });
+
     client.setCallbackChatMessage([&](const char* msg) {
         m_tchat.push_back(std::string(msg));
     });

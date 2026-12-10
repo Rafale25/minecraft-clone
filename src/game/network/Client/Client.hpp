@@ -79,12 +79,12 @@ public:
     void sendChatMessagePacket(const char *buffer);
     void sendClientMetadataPacket(int32_t render_distance, const char* name);
 
-    // void setCallbackAddEntity(std::function<void()> func) { }
-    // void setCallbackRemoveEntity(std::function<void()> func) { }
-    // void setCallbackUpdateEntity(std::function<void()> func) { }
-    // void setCallbackChunk(std::function<void()> func) { }
-    // void setCallbackMonotypeChunk(std::function<void()> func) { }
-    // void setCallbackEntityMetadata(std::function<void()> func) { }
+    void setCallbackAddEntity(std::function<void(Packet::Server::AddEntity)> func) { callbackAddEntity = func; }
+    void setCallbackRemoveEntity(std::function<void(Packet::Server::RemoveEntity)> func) { callbackRemoveEntity = func; }
+    void setCallbackUpdateEntity(std::function<void(Packet::Server::UpdateEntity)> func) { callbackUpdateEntity = func; }
+    void setCallbackChunk(std::function<void(Packet::Server::ChunkPacket*)> func) { callbackChunk = func; }
+    void setCallbackMonotypeChunk(std::function<void(Packet::Server::ChunkPacket*)> func) { callbackMonotypeChunk = func; }
+    void setCallbackEntityMetadata(std::function<void(Packet::Server::UpdateEntityMetadata)> func) { callbackEntityMetadata = func; }
     void setCallbackChatMessage(std::function<void(const char*)> func) { callbackChatMessage = func; }
 
     static Client& instance() {
@@ -104,6 +104,12 @@ public:
     int32_t m_clientId = -1;
 
 private:
+    std::function<void(Packet::Server::AddEntity)> callbackAddEntity = nullptr;
+    std::function<void(Packet::Server::RemoveEntity)> callbackRemoveEntity = nullptr;
+    std::function<void(Packet::Server::UpdateEntity)> callbackUpdateEntity = nullptr;
+    std::function<void(Packet::Server::ChunkPacket*)> callbackChunk = nullptr;
+    std::function<void(Packet::Server::ChunkPacket*)> callbackMonotypeChunk = nullptr;
+    std::function<void(Packet::Server::UpdateEntityMetadata)> callbackEntityMetadata = nullptr;
     std::function<void(const char*)> callbackChatMessage = nullptr;
 
     NetworkConnection m_client;
