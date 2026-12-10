@@ -6,6 +6,8 @@
 #include "WorldRenderer.hpp"
 #include "BlockRaycastHit.hpp"
 #include "ScriptsManager.hpp"
+#include "ServerPacket.hpp"
+#include "TaskQueue.hpp"
 
 class GameView: public View {
 public:
@@ -80,4 +82,9 @@ private:
 
     char m_inputTextBuffer[4096] = {};
     std::vector<std::string> m_tchat;
+
+    std::mutex m_newChunksMutex;
+    std::deque<Packet::Server::ChunkPacket*> m_newChunks;
+
+    TaskQueue m_taskQueue;
 };

@@ -71,7 +71,7 @@ void GameView::gui(float dt)
     ImGui::Text("BufferVertices: %d / %d - %d", m_worldRenderer.m_bufferAllocatorVertices.getAvailableMemory(), m_worldRenderer.m_bufferAllocatorVertices.getMaxMemory(), m_worldRenderer.m_bufferAllocatorVertices.getSlotCount());
 
     ImGui::Text("ThreadPool{%d} tasks: %d", (int32_t)m_worldRenderer.m_threadPool.m_workers.size(), (int32_t)m_worldRenderer.m_threadPool.m_taskQueue.size());
-    ImGui::Text("New chunks: %d", (int32_t)Client::instance().m_newChunks.size());
+    ImGui::Text("New chunks: %d", (int32_t)m_newChunks.size());
     ImGui::Text("Chunks: %d (%d rendered)", World::instance().getChunkCount(), m_worldRenderer.m_chunksDrawn);
 
     ImGui::SliderFloat("FOV", &m_camera.fov, 1.0f, 179.0f, "%.0f");
