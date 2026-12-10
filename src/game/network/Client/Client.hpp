@@ -37,6 +37,7 @@ private:
     Client() = default;
     ~Client() = default;
 
+
     static void decodePacketIdentification(ByteBuffer buffer);
     static void decodePacketAddEntity(ByteBuffer buffer);
     static void decodePacketRemoveEntity(ByteBuffer buffer);
@@ -46,6 +47,7 @@ private:
     static void decodePacketEntityMetadata(ByteBuffer buffer);
     static void decodePacketChatMessage(ByteBuffer buffer);
 
+    void clientThreadFunc();
     void decode(PacketId id, ByteBuffer buffer);
 
     struct PacketInfo {
@@ -70,15 +72,13 @@ public:
     void Start();
     void Stop();
 
-    void clientThreadFunc();
-
     void sendBreakBlockPacket(const glm::ivec3& world_pos);
     void sendBlockBulkEditPacket(const std::vector<std::tuple<glm::ivec3, BlockType>> blocks);
     void sendBlockBulkEditPacketMonotype(const std::vector<glm::ivec3>& world_pos, BlockType blocktype);
     void sendPlaceBlockPacket(const glm::ivec3& world_pos, BlockType blocktype);
     void sendUpdateEntityPacket(const glm::vec3& pos, float yaw, float pitch);
     void sendChatMessagePacket(const char *buffer);
-    void sendClientMetadataPacket(int32_t render_distance, std::string name);
+    void sendClientMetadataPacket(int32_t render_distance, const char* name);
 
     static Client& instance() {
         static Client instance;

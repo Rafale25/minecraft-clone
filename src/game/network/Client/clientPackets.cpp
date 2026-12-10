@@ -129,13 +129,13 @@ void Client::sendChatMessagePacket(const char* buffer)
     sendPacket(&packet, sizeof(packet));
 }
 
-void Client::sendClientMetadataPacket(int32_t render_distance, std::string name)
+void Client::sendClientMetadataPacket(int32_t render_distance, const char* name)
 {
     Packet::Client::ClientMetadata packet = {};
 
     packet.id = Packet::Client::PACKET_CLIENT_METADATA;
     packet.render_distance = render_distance;
-    memcpy(packet.name, name.c_str(), name.length());
+    memcpy(packet.name, name, strlen(name));
 
     sendPacket(&packet, sizeof(packet));
 }
