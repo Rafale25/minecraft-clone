@@ -2,17 +2,14 @@
 #include "GameState.hpp"
 #include "ByteBuffer.hpp"
 #include "Logger.hpp"
-#include <string>
 #include <cstring>
 
 void Client::decode(PacketId id, ByteBuffer buffer) {
     packets.at(id).decode(buffer);
 }
 
-void Client::init(std::vector<std::string>& tchat, const char* ip, int32_t port)
+void Client::init(const char* ip, int32_t port)
 {
-    m_tchat = &tchat;
-
     if (m_client.init() == 0) { // success
         logI("Network initialized successfully");
     }

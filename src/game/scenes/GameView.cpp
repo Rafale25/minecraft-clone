@@ -23,14 +23,19 @@ GameView::GameView(Context& ctx): View(ctx)
         // GameState::setRenderDistance(16);
     }
 
-    Client::instance().init(m_tchat, global_argv[1], std::atoi(global_argv[2]));
-    // Client::instance().init(m_tchat, "127.0.0.1", 20000);
-    Client::instance().Start();
+    auto& client = Client::instance();
+
+    // client.init(m_tchat, "127.0.0.1", 20000);
+    client.init(global_argv[1], std::atoi(global_argv[2]));
+    client.Start();
 
     m_scriptManager.registerScript(SCRIPTS_PATH "gun.lua");
     m_scriptManager.refresh();
-
     m_scriptManager.init(m_camera, *this);
+
+    client.setCallbackChatMessage([&](const char* msg) {
+        m_tchat.push_back(std::string(msg));
+    });
 }
 
 void GameView::onHideView()

@@ -177,5 +177,6 @@ void Client::decodePacketChatMessage(ByteBuffer buffer)
     }
     // --
 
-    client.m_tchat->push_back(str);
+    if (client.callbackChatMessage != nullptr)
+        client.callbackChatMessage(str.c_str());
 }

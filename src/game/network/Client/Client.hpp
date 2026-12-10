@@ -37,7 +37,6 @@ private:
     Client() = default;
     ~Client() = default;
 
-
     static void decodePacketIdentification(ByteBuffer buffer);
     static void decodePacketAddEntity(ByteBuffer buffer);
     static void decodePacketRemoveEntity(ByteBuffer buffer);
@@ -67,7 +66,7 @@ private:
     };
 
 public:
-    void init(std::vector<std::string>& tchat, const char* ip, int32_t port);
+    void init(const char* ip, int32_t port);
 
     void Start();
     void Stop();
@@ -79,6 +78,14 @@ public:
     void sendUpdateEntityPacket(const glm::vec3& pos, float yaw, float pitch);
     void sendChatMessagePacket(const char *buffer);
     void sendClientMetadataPacket(int32_t render_distance, const char* name);
+
+    // void setCallbackAddEntity(std::function<void()> func) { }
+    // void setCallbackRemoveEntity(std::function<void()> func) { }
+    // void setCallbackUpdateEntity(std::function<void()> func) { }
+    // void setCallbackChunk(std::function<void()> func) { }
+    // void setCallbackMonotypeChunk(std::function<void()> func) { }
+    // void setCallbackEntityMetadata(std::function<void()> func) { }
+    void setCallbackChatMessage(std::function<void(const char*)> func) { callbackChatMessage = func; }
 
     static Client& instance() {
         static Client instance;
@@ -97,9 +104,10 @@ public:
     int32_t m_clientId = -1;
 
 private:
+    std::function<void(const char*)> callbackChatMessage = nullptr;
+
     NetworkConnection m_client;
 
     bool m_stopThread;
     std::thread m_clientThread;
-    std::vector<std::string>* m_tchat;
 };
