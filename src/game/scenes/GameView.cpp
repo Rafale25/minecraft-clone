@@ -50,7 +50,6 @@ GameView::GameView(Context& ctx): View(ctx)
     });
 
     client.setCallbackUpdateEntity([&](auto packet) {
-        // World::instance().setEntityTransform(packet.entity_id, packet.position, packet.yaw, packet.pitch);
         m_taskQueue.push_safe([=]() {
             World::instance().setEntityTransform(packet.entity_id, packet.position, packet.yaw, packet.pitch);
         } );
@@ -75,7 +74,6 @@ GameView::GameView(Context& ctx): View(ctx)
     });
 
     client.setCallbackEntityMetadata([&](auto packet) {
-        // World::instance().setEntityName(packet.entity_id, std::string(packet.name));
         m_taskQueue.push_safe([=]() {
             World::instance().setEntityName(packet.entity_id, std::string(packet.name));
         });

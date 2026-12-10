@@ -8,9 +8,6 @@
 #include <thread>
 #include <vector>
 
-class World;
-struct Chunk;
-
 enum PacketId {
     IDENTIFICATION = 0x00,
     ADD_ENTITY = 0x01,
