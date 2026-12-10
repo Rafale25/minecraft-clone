@@ -43,13 +43,13 @@ public:
     void sendChatMessagePacket(const char *buffer);
     void sendClientMetadataPacket(int32_t render_distance, const char* name);
 
-    void setCallbackAddEntity(std::function<void(Packet::Server::AddEntity)> func) { callbackAddEntity = func; }
-    void setCallbackRemoveEntity(std::function<void(Packet::Server::RemoveEntity)> func) { callbackRemoveEntity = func; }
-    void setCallbackUpdateEntity(std::function<void(Packet::Server::UpdateEntity)> func) { callbackUpdateEntity = func; }
-    void setCallbackChunk(std::function<void(Packet::Server::ChunkPacket*)> func) { callbackChunk = func; }
-    void setCallbackMonotypeChunk(std::function<void(Packet::Server::ChunkPacket*)> func) { callbackMonotypeChunk = func; }
-    void setCallbackEntityMetadata(std::function<void(Packet::Server::UpdateEntityMetadata)> func) { callbackEntityMetadata = func; }
-    void setCallbackChatMessage(std::function<void(const char*)> func) { callbackChatMessage = func; }
+    void setCallbackAddEntity(std::function<void(Packet::Server::AddEntity)> func) { m_callbackAddEntity = func; }
+    void setCallbackRemoveEntity(std::function<void(Packet::Server::RemoveEntity)> func) { m_callbackRemoveEntity = func; }
+    void setCallbackUpdateEntity(std::function<void(Packet::Server::UpdateEntity)> func) { m_callbackUpdateEntity = func; }
+    void setCallbackChunk(std::function<void(Packet::Server::ChunkPacket*)> func) { m_callbackChunk = func; }
+    void setCallbackMonotypeChunk(std::function<void(Packet::Server::ChunkPacket*)> func) { m_callbackMonotypeChunk = func; }
+    void setCallbackEntityMetadata(std::function<void(Packet::Server::UpdateEntityMetadata)> func) { m_callbackEntityMetadata = func; }
+    void setCallbackChatMessage(std::function<void(const char*)> func) { m_callbackChatMessage = func; }
 
     static Client& instance() {
         static Client instance;
@@ -91,13 +91,13 @@ private:
         { PacketId::UPDATE_ENTITY_METADATA,     { decodePacketEntityMetadata,   sizeof(Packet::Server::UpdateEntityMetadata)  } },
     };
 
-    std::function<void(Packet::Server::AddEntity)> callbackAddEntity = nullptr;
-    std::function<void(Packet::Server::RemoveEntity)> callbackRemoveEntity = nullptr;
-    std::function<void(Packet::Server::UpdateEntity)> callbackUpdateEntity = nullptr;
-    std::function<void(Packet::Server::ChunkPacket*)> callbackChunk = nullptr;
-    std::function<void(Packet::Server::ChunkPacket*)> callbackMonotypeChunk = nullptr;
-    std::function<void(Packet::Server::UpdateEntityMetadata)> callbackEntityMetadata = nullptr;
-    std::function<void(const char*)> callbackChatMessage = nullptr;
+    std::function<void(Packet::Server::AddEntity)> m_callbackAddEntity = nullptr;
+    std::function<void(Packet::Server::RemoveEntity)> m_callbackRemoveEntity = nullptr;
+    std::function<void(Packet::Server::UpdateEntity)> m_callbackUpdateEntity = nullptr;
+    std::function<void(Packet::Server::ChunkPacket*)> m_callbackChunk = nullptr;
+    std::function<void(Packet::Server::ChunkPacket*)> m_callbackMonotypeChunk = nullptr;
+    std::function<void(Packet::Server::UpdateEntityMetadata)> m_callbackEntityMetadata = nullptr;
+    std::function<void(const char*)> m_callbackChatMessage = nullptr;
 
     NetworkConnection m_client;
 

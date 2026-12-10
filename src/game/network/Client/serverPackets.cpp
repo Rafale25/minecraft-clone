@@ -92,8 +92,8 @@ void Client::decodePacketAddEntity(ByteBuffer buffer)
     Client& client = Client::instance();
     Packet::Server::AddEntity packet = readAddEntityPacket(buffer);
 
-    if (client.callbackAddEntity != nullptr)
-        client.callbackAddEntity(packet);
+    if (client.m_callbackAddEntity != nullptr)
+        client.m_callbackAddEntity(packet);
 }
 
 void Client::decodePacketRemoveEntity(ByteBuffer buffer)
@@ -102,8 +102,8 @@ void Client::decodePacketRemoveEntity(ByteBuffer buffer)
     int32_t entity_id = buffer.getInt();
     Packet::Server::RemoveEntity packet = { entity_id };
 
-    if (client.callbackRemoveEntity != nullptr)
-        client.callbackRemoveEntity(packet);
+    if (client.m_callbackRemoveEntity != nullptr)
+        client.m_callbackRemoveEntity(packet);
 }
 
 void Client::decodePacketUpdateEntity(ByteBuffer buffer)
@@ -111,8 +111,8 @@ void Client::decodePacketUpdateEntity(ByteBuffer buffer)
     Client& client = Client::instance();
     Packet::Server::UpdateEntity packet = readUpdateEntityPacket(buffer);
 
-    if (client.callbackUpdateEntity != nullptr)
-        client.callbackUpdateEntity(packet);
+    if (client.m_callbackUpdateEntity != nullptr)
+        client.m_callbackUpdateEntity(packet);
 }
 
 void Client::decodePacketChunk(ByteBuffer buffer)
@@ -120,8 +120,8 @@ void Client::decodePacketChunk(ByteBuffer buffer)
     Client& client = Client::instance();
     auto* chunk_data = readChunkPacket(buffer);
 
-    if (client.callbackChunk != nullptr)
-        client.callbackChunk(chunk_data);
+    if (client.m_callbackChunk != nullptr)
+        client.m_callbackChunk(chunk_data);
 }
 
 void Client::decodePacketMonotypeChunk(ByteBuffer buffer)
@@ -129,8 +129,8 @@ void Client::decodePacketMonotypeChunk(ByteBuffer buffer)
     Client& client = Client::instance();
     auto* packet = readFullMonoChunkPacket(buffer);
 
-    if (client.callbackMonotypeChunk != nullptr)
-        client.callbackMonotypeChunk(packet);
+    if (client.m_callbackMonotypeChunk != nullptr)
+        client.m_callbackMonotypeChunk(packet);
 }
 
 void Client::decodePacketEntityMetadata(ByteBuffer buffer)
@@ -138,8 +138,8 @@ void Client::decodePacketEntityMetadata(ByteBuffer buffer)
     Client& client = Client::instance();
     Packet::Server::UpdateEntityMetadata packet = readUpdateEntityMetadata(buffer);
 
-    if (client.callbackEntityMetadata != nullptr)
-        client.callbackEntityMetadata(packet);
+    if (client.m_callbackEntityMetadata != nullptr)
+        client.m_callbackEntityMetadata(packet);
 }
 
 void Client::decodePacketChatMessage(ByteBuffer buffer)
@@ -157,6 +157,6 @@ void Client::decodePacketChatMessage(ByteBuffer buffer)
     }
     // --
 
-    if (client.callbackChatMessage != nullptr)
-        client.callbackChatMessage(str.c_str());
+    if (client.m_callbackChatMessage != nullptr)
+        client.m_callbackChatMessage(str.c_str());
 }
