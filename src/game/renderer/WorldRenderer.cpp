@@ -121,25 +121,6 @@ void WorldRenderer::render(const Camera &camera)
     m_uniformParameters.cascadePlaneDistances = *(glm::vec4*)m_shadowmap.shadowCascadeLevels.data();
 
     glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 3, m_bufferUniformsSSBO);
-
-    // uniform_parameters_buffer.set(&uniformsParameters::projection, camera.getProjection());
-    // uniform_parameters_buffer.set(&uniformsParameters::view, camera.getView());
-    // uniform_parameters_buffer.set(&uniformsParameters::projection_view, view_projection);
-    // uniform_parameters_buffer.set(&uniformsParameters::resolution, glm::vec2(_framebuffer_width, _framebuffer_height));
-    // uniform_parameters_buffer.set(&uniformsParameters::sunDotAngle, sun_dot_angle);
-    // uniform_parameters_buffer.set(&uniformsParameters::FOV, glm::radians(camera.fov));
-    // uniform_parameters_buffer.set(&uniformsParameters::sunDirection, glm::vec4(glm::normalize(sunDirection), 0));
-    // uniform_parameters_buffer.set(&uniformsParameters::viewPosition, glm::vec4(camera.getPosition(), 0));
-    // uniform_parameters_buffer.set(&uniformsParameters::fogDensity, _fog_density);
-    // uniform_parameters_buffer.set(&uniformsParameters::lightSpaceMatrix, shadowmap._lightSpaceMatrix);
-    // uniform_parameters_buffer.set(&uniformsParameters::shadow_bias, shadowmap._shadow_bias);
-    // uniform_parameters_buffer.set(&uniformsParameters::ambient_occlusion_enabled, (int)_ambient_occlusion);
-    // uniform_parameters_buffer.set(&uniformsParameters::ambient_occlusion_strength, _ambient_occlusion_strength);
-    // uniform_parameters_buffer.set(&uniformsParameters::tonemapping_enabled, (int)_tonemapping);
-    // uniform_parameters_buffer.set(&uniformsParameters::time, (float)glfwGetTime());
-    // uniform_parameters_buffer.set(&uniformsParameters::exposure, _exposure);
-    // uniform_parameters_buffer.bind(3);
-
     glNamedBufferSubData(m_bufferUniformsSSBO, 0, sizeof(uniformsParameters), &m_uniformParameters);
 
     setDefaultRenderState();
