@@ -2,16 +2,16 @@
 
 #include "Context.hpp"
 #include "View.hpp"
-#include "camera/FpsCamera.hpp"
-#include "WorldRenderer.hpp"
+#include "CameraFps.hpp"
+// #include "WorldRenderer.hpp"
 #include "BlockRaycastHit.hpp"
-#include "ScriptsManager.hpp"
+// #include "ScriptsManager.hpp"
 #include "ServerPacket.hpp"
 #include "TaskQueue.hpp"
 
 class GameView: public View {
 public:
-    GameView(Context& ctx);
+    GameView();
 
     void onUpdate(double time_since_start, float dt);
     void onHideView();
@@ -38,8 +38,8 @@ public:
     void onResize(int width, int height);
 
 private:
-    WorldRenderer m_worldRenderer{ctx.width, ctx.height};
-    ScriptsManager m_scriptManager;
+    // WorldRenderer m_worldRenderer{ctx.width, ctx.height};
+    // ScriptsManager m_scriptManager;
 
     float m_networkTimer = 1.0f;
 
@@ -54,11 +54,13 @@ private:
     bool m_drawPlayerColliders = false;
     bool m_drawHitPoint = false;
 
-    FPSCamera m_camera = {
-        glm::vec3(0.0f, 0.0, 0.0f), 0.0f, 0.0f,
-        60.0f, (float)ctx.width / (float)ctx.height, 0.1f, 5000.0f,
-        true
-    };
+    FPSCamera m_camera = {};
+
+    // FPSCamera m_camera = {
+    //     glm::vec3(0.0f, 0.0, 0.0f), 0.0f, 0.0f,
+    //     60.0f, (float)ctx.width / (float)ctx.height, 0.1f, 5000.0f,
+    //     true
+    // };
 
     BlockType m_blockInHand = BlockType::Grass;
     float m_bulkEditRadius = 4.0f;

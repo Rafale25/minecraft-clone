@@ -61,13 +61,13 @@ void Entity::init() {
 
     indicesCount = sizeof(indices) / sizeof(GLuint);
 
-    VBO = createBufferStorage(vertices, sizeof(vertices), GL_DYNAMIC_STORAGE_BIT);
-    EBO = createBufferStorage(indices, sizeof(indices), GL_DYNAMIC_STORAGE_BIT);
-    VAO = createVAO(VBO, "3f", EBO);
+    // VBO = createBufferStorage(vertices, sizeof(vertices), GL_DYNAMIC_STORAGE_BIT);
+    // EBO = createBufferStorage(indices, sizeof(indices), GL_DYNAMIC_STORAGE_BIT);
+    // VAO = createVAO(VBO, "3f", EBO);
 }
 
 void Entity::draw() const
 {
-    glBindVertexArray(VAO);
-    glDrawElements(GL_TRIANGLES, indicesCount, GL_UNSIGNED_INT, 0);
+    // glBindVertexArray(VAO);
+    // glDrawElements(GL_TRIANGLES, indicesCount, GL_UNSIGNED_INT, 0);
 }

@@ -24,6 +24,7 @@ int main(int argc, char** argv)
     //     std::cerr << "Parsing failed:\n" << err << "\n";
     //     return 1;
     // }
+
     global_argc = argc;
     global_argv = argv;
 
@@ -39,12 +40,27 @@ int main(int argc, char** argv)
         return -1;
     }
 
-    Context ctx(SCR_WIDTH, SCR_HEIGHT, TITLE, 0, 4);
-    GameView view(ctx);
+    Context& ctx = Context::instance();
+    ctx.init();
 
-    ctx.setVsync(VSYNC);
-    ctx.showView(view);
-    ctx.run();
+    {
+        // GameView game;
+
+        GameView appView;
+        ctx.viewPush(appView);
+        ctx.run();
+    }
+
+    ctx.shutdown();
+
+    logD("Main end");
+
+    // Context ctx(SCR_WIDTH, SCR_HEIGHT, TITLE, 0, 4);
+    // GameView view(ctx);
+
+    // ctx.setVsync(VSYNC);
+    // ctx.showView(view);
+    // ctx.run();
 
     return 0;
 }

@@ -1,4 +1,5 @@
 #include "Client.hpp"
+#include "Logger.hpp"
 #include "World.hpp"
 #include "constants.hpp"
 #include <algorithm>
