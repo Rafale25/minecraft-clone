@@ -12,15 +12,24 @@
 #include "Pipeline.hpp"
 #include "UniformBuffer.hpp"
 #include "DescriptorSet.hpp"
+#include "renderer/uniforms_struct.hpp"
 
 class GameView: public View {
 public:
     GameView();
     ~GameView();
 
-    void onUpdate(double time_since_start, float dt);
-    void onHideView();
+    void onUpdate(double time_since_start, float dt) override;
+    void onEnterView() override;
+    void onExitView() override;
 
+    void onDraw(double time_since_start, float dt) override;
+    void onKeyPress(int key) override;
+    void onMousePress(int x, int y, int button) override;
+    void onMouseDrag(int x, int y, int dx, int dy) override;
+    void onMouseScroll(int scroll_x, int scroll_y) override;
+    void onMouseMotion(int x, int y, int dx, int dy) override;
+    void onResize(int width, int height) override;
     void deleteFarChunks();
     void processNewChunks();
     void networkUpdate();
@@ -34,37 +43,18 @@ public:
     void guiWorldEdit();
     void gui(float dt);
 
-    void onDraw(double time_since_start, float dt);
-    void onKeyPress(int key);
-    void onMousePress(int x, int y, int button);
-    void onMouseDrag(int x, int y, int dx, int dy);
-    void onMouseScroll(int scroll_x, int scroll_y);
-    void onMouseMotion(int x, int y, int dx, int dy);
-    void onResize(int width, int height);
-
 private:
     // WorldRenderer m_worldRenderer{ctx.width, ctx.height};
     // ScriptsManager m_scriptManager;
 
     // Rendering
-    struct ShaderData {
-        glm::mat4 projection{1.0f};
-        glm::mat4 view{1.0f};
-        glm::vec4 viewPosition{0.0f};
-        glm::vec4 viewDirection{0.0f};
-        float time{0.0f};
-    };
-
     UniformBuffer m_uniformBuffer{};
-    ShaderData m_shaderData{};
+    uniformsParameters m_shaderData{};
     Pipeline m_pipelineSkybox{};
     Buffer m_cubemapBufferVertex{};
-    Texture m_cubemap{};
     DescriptorSet m_descriptorSetCubemap{};
 
     FPSCamera m_camera{};
-
-
     // ---
 
 

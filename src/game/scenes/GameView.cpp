@@ -6,12 +6,10 @@
 #include "Chunk.hpp"
 // #include "Entity.hpp"
 #include "AABB.hpp"
-// #include "utils/geometry.hpp"
 #include "command_line_args.h"
 // #include "DebugDraw.hpp"
 // #include "Profiler.hpp"
 #include "Client.hpp" // include before GLFW to avoid macro redefinition warning with MSVC
-// #include <glad/gl.h>
 #include <GLFW/glfw3.h>
 #include <imgui.h>
 #include <glm/gtc/random.hpp>
@@ -31,7 +29,6 @@ GameView::GameView(): View()
 
     auto& client = Client::instance();
 
-    // client.init(m_tchat, "127.0.0.1", 20000);
     client.init(global_argv[1], std::atoi(global_argv[2]));
     client.Start();
 
@@ -48,34 +45,20 @@ GameView::GameView(): View()
         .isScreenYInverted = true
     }};
 
-    m_uniformBuffer.create(sizeof(ShaderData));
-
-    const char* paths[6] = {
-        RESSOURCE_PATH "skybox/right.jpg",   // +X
-        RESSOURCE_PATH "skybox/left.jpg",    // -X
-        RESSOURCE_PATH "skybox/top.jpg",     // +Y
-        RESSOURCE_PATH "skybox/bottom.jpg",  // -Y
-        RESSOURCE_PATH "skybox/front.jpg",   // +Z
-        RESSOURCE_PATH "skybox/back.jpg",    // -2
-    };
-
-    m_cubemap.createFromFileCubemap(paths);
-    m_cubemap.createSampler();
-
-    m_descriptorSetCubemap.create(0, 1);
-    m_descriptorSetCubemap.addTexture(m_cubemap.sampler, m_cubemap.imageView);
+    m_uniformBuffer.create(sizeof(uniformsParameters));
 
     Geometry::cube(m_cubemapBufferVertex, glm::vec3(100.0f), glm::vec3(0.0f));
 
     m_pipelineSkybox = GraphicsPipelineBuilder{}
-        .setShaders("skybox", RESSOURCE_PATH "skybox.slang")
+        .setShaders("skybox", RESSOURCE_PATH "shaders/skybox.slang")
         .addColorAttachmentFormat(Context::SWAPCHAIN_IMAGE_FORMAT)
         .setDepthAttachmentFormat(ctx.getDepthImageFormat())
         .addVertexBinding(0, sizeof(float) * 3)
-        .addDescriptorLayout(m_descriptorSetCubemap.getLayout())
+        // .addDescriptorLayout(m_descriptorSetCubemap.getLayout())
         .addVertexAttribute(0, 0, VK_FORMAT_R32G32B32_SFLOAT, 0)
         .setTopology(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST)
         .setPolygonMode(VK_POLYGON_MODE_FILL)
+        .setCullMode(VK_CULL_MODE_NONE)
         .build();
 
 
@@ -133,11 +116,12 @@ GameView::GameView(): View()
 
 GameView::~GameView() {
     m_pipelineSkybox.destroy();
-    m_cubemap.destroy();
 }
 
 
-void GameView::onHideView()
+void GameView::onEnterView() {}
+
+void GameView::onExitView()
 {
     Client::instance().Stop();
     // m_worldRenderer.m_threadPool.stop();
@@ -159,9 +143,27 @@ void GameView::onUpdate(double time_since_start, float dt)
 
     m_shaderData.projection = m_camera.getProjection();
     m_shaderData.view = m_camera.getView();
+    m_shaderData.projection_view = m_camera.getProjection() * m_camera.getView();
+    m_shaderData.projection_view_noviewtranslate = m_camera.getProjection() * glm::mat4(glm::mat3(m_camera.getView()));
+
     m_shaderData.viewPosition = glm::vec4(m_camera.getPosition(), 0);
     m_shaderData.viewDirection = glm::vec4(m_camera.forward(), 0);
     m_shaderData.time = time_since_start;
+
+    m_shaderData.viewPosition = glm::vec4(m_camera.getPosition(), 0);
+    m_shaderData.viewDirection = glm::vec4(m_camera.forward(), 0);
+    m_shaderData.FOV = glm::radians(m_camera.fov);
+
+    const glm::vec3 sunDirection = glm::normalize(glm::vec3(0.4, 1.0, 0.2));
+    const float sun_dot_angle = glm::dot(glm::normalize(sunDirection), {0.0f, 1.0f, 0.0f});
+
+    m_shaderData.sunDotAngle = sun_dot_angle;
+    m_shaderData.sunDirection = glm::vec4(glm::normalize(sunDirection), 0);
+
+    // m_uniformParameters.resolution = glm::vec2(m_framebufferWidth, m_framebufferHeight);
+    // m_uniformParameters.aspectRatio = m_framebufferWidth / m_framebufferHeight;
+
+
 
     // legit::Profiler::setEnable(m_showProfilerGui);
 
@@ -466,7 +468,7 @@ void GameView::onDraw(double time_since_start, float dt)
     VkCommandBuffer cb = Context::instance().getCommandBuffer();
     Context& ctx = Context::instance();
 
-    m_uniformBuffer.upload(&m_shaderData, sizeof(ShaderData));
+    m_uniformBuffer.upload(&m_shaderData, sizeof(uniformsParameters));
 
     auto pass = RenderPass()
         .defaultViewportScissor()
@@ -485,7 +487,6 @@ void GameView::onDraw(double time_since_start, float dt)
         {
             // Cubemap
             vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipelineSkybox.pipeline);
-            m_descriptorSetCubemap.bind(cb, m_pipelineSkybox.layout);
 
             vkCmdBindVertexBuffers(cb, 0, 1, &m_cubemapBufferVertex.buffer, &_vOffset);
             m_uniformBuffer.pushConstant(m_pipelineSkybox.layout, VkShaderStageFlagBits(VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT));
@@ -537,11 +538,17 @@ void GameView::placeSphere(const glm::ivec3& center, float radius, BlockType blo
 }
 
 void GameView::setPlayerPosition(const glm::vec3& p) {
-    // m_camera.setPosition(p);
+    m_camera.setPosition(p);
 }
 
 void GameView::onKeyPress(int key)
 {
+    auto& ctx = Context::instance();
+
+    if (key == GLFW_KEY_C && !ImGui::GetIO().WantCaptureKeyboard) {
+        ctx.toggleCursor();
+    }
+
     // if (key == GLFW_KEY_C && !ImGui::GetIO().WantCaptureKeyboard) {
     //     m_cursorEnabled = !m_cursorEnabled;
 
@@ -635,14 +642,13 @@ void GameView::onMouseScroll(int scroll_x, int scroll_y)
 
 void GameView::onMouseMotion(int x, int y, int dx, int dy)
 {
-//     if (!m_cursorEnabled)
-//         m_camera.onMouseMotion(x, y, dx, dy);
+    if (!Context::instance().isCursorEnabled())
+        m_camera.onMouseMotion(x, y, dx, dy);
 }
 
 void GameView::onResize(int width, int height)
 {
-    // glViewport(0, 0, width, height);
-    // m_camera.aspectRatio = (float)width / (float)height;
+    m_camera.aspectRatio = static_cast<float>(width) / static_cast<float>(height);
 
     // m_worldRenderer.onResize(width, height);
 }
