@@ -1,8 +1,11 @@
+#include "Buffer.hpp"
 #include "BufferAllocator.hpp"
 #include "Logger.hpp"
-#include <glad/gl.h>
+// #include <glad/gl.h>
 #include <cassert>
 #include <algorithm>
+
+#include <Buffer.hpp>
 
 #define PRINT_ERRORS
 
@@ -11,7 +14,7 @@ BufferAllocator::BufferAllocator(const char* name, uint32_t max_memory):
     m_maxMemory(max_memory),
     m_availableMemory(max_memory)
 {
-    glCreateBuffers(1, &m_buffer);
+    // glCreateBuffers(1, &m_buffer);
 
     if (max_memory > MAX_BUFFER_SIZE) {
         fprintf(stderr, "Error BufferAllocator: %s - Trying to allocated %u which is more than the maximum of %lu\n", name, max_memory,  (unsigned long int)(MAX_BUFFER_SIZE));
@@ -20,7 +23,9 @@ BufferAllocator::BufferAllocator(const char* name, uint32_t max_memory):
 
     logI("[BufferAllocator] Allocated size: {}", max_memory);
 
-    glNamedBufferStorage(m_buffer, max_memory, nullptr, GL_DYNAMIC_STORAGE_BIT);
+    m_buffer.create(max_memory, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+
+    // glNamedBufferStorage(m_buffer, max_memory, nullptr, GL_DYNAMIC_STORAGE_BIT);
 
     const auto it = m_slots.insert(m_slots.end(), {.start=0, .size=(int32_t)max_memory, .used=false});
     it->it = it; // assign first element its own iterator
@@ -59,12 +64,13 @@ BufferSlot BufferAllocator::allocate(int32_t size, const void * data) {
 
             m_availableMemory -= size;
 
-            glNamedBufferSubData(
-                m_buffer,
-                slot.start,
-                slot.size,
-                data
-            );
+            m_buffer.upload(data, slot.size, slot.start);
+            // glNamedBufferSubData(
+            //     m_buffer,
+            //     slot.start,
+            //     slot.size,
+            //     data
+            // );
 
             return slot;
         }
@@ -88,12 +94,13 @@ BufferSlot BufferAllocator::allocate(int32_t size, const void * data) {
 
             m_availableMemory -= size;
 
-            glNamedBufferSubData(
-                m_buffer,
-                b.start,
-                b.size,
-                data
-            );
+            m_buffer.upload(data, b.size, b.start);
+            // glNamedBufferSubData(
+            //     m_buffer,
+            //     b.start,
+            //     b.size,
+            //     data
+            // );
 
             return b;
         }

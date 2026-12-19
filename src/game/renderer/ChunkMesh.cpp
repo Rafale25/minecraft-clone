@@ -3,24 +3,24 @@
 #include "ChunkExtra.hpp"
 #include "Logger.hpp"
 
-static inline GLuint64 packVertex(int32_t x, int32_t y, int32_t z, int32_t o, int32_t t, int32_t ao00, int32_t ao10, int32_t ao11, int32_t ao01, bool translucent, bool emissive) {
+static inline uint64_t packVertex(int32_t x, int32_t y, int32_t z, int32_t o, int32_t t, int32_t ao00, int32_t ao10, int32_t ao11, int32_t ao01, bool translucent, bool emissive) {
     // 8 bytes, 64 bits
 
     // -----------------------iaaaaaaaa
     // --tttttttttooozzzzzzyyyyyyxxxxxx
-    GLuint64 p = (GLuint64)
-        ((GLuint64)(x & 63)   << 0)   |
-        ((GLuint64)(y & 63)   << 6)   |
-        ((GLuint64)(z & 63)   << 12)  |
-        ((GLuint64)(o & 7)    << 18)  |
-        ((GLuint64)(t & 511)  << 21) |
+    uint64_t p = (uint64_t)
+        ((uint64_t)(x & 63)   << 0)   |
+        ((uint64_t)(y & 63)   << 6)   |
+        ((uint64_t)(z & 63)   << 12)  |
+        ((uint64_t)(o & 7)    << 18)  |
+        ((uint64_t)(t & 511)  << 21) |
 
-        (((GLuint64)(ao00 & 3)) << 32) |
-        (((GLuint64)(ao10 & 3)) << 34) |
-        (((GLuint64)(ao11 & 3)) << 36) |
-        (((GLuint64)(ao01 & 3)) << 38) |
-        (((GLuint64)(translucent & 1)) << 40) |
-        (((GLuint64)(emissive & 1)) << 41);
+        (((uint64_t)(ao00 & 3)) << 32) |
+        (((uint64_t)(ao10 & 3)) << 34) |
+        (((uint64_t)(ao11 & 3)) << 36) |
+        (((uint64_t)(ao01 & 3)) << 38) |
+        (((uint64_t)(translucent & 1)) << 40) |
+        (((uint64_t)(emissive & 1)) << 41);
 
     return p;
 }
@@ -133,7 +133,7 @@ static inline void makeFace(
     const ChunkExtra &chunkextra,
     const glm::ivec3& local_pos,
     Orientation orientation,
-    GLuint texture_id
+    uint32_t texture_id
 ){
     glm::ivec3 dir = orientationToDir(orientation);
 
@@ -163,7 +163,7 @@ static inline void makeFace(
     int32_t a11 = vertexAO(nb_hx, nb_hy, nb_hxhy);
     int32_t a01 = vertexAO(nb_lx, nb_hy, nb_lxhy);
 
-    GLuint64 facedata = packVertex(x, y, z, orientation, texture_id, a00, a10, a11, a01, self_block_info.translucent, self_block_info.emissive);
+    uint64_t facedata = packVertex(x, y, z, orientation, texture_id, a00, a10, a11, a01, self_block_info.translucent, self_block_info.emissive);
 
     if (self_block_info.translucent) {
         mesh.vertices_translucent.push_back(facedata);
@@ -212,12 +212,12 @@ void ChunkMesh::updateVAO(
     const ChunkRawMesh& raw_mesh
 ){
     if (raw_mesh.vertices.size() != 0) {
-        const int32_t vertices_size = raw_mesh.vertices.size() * sizeof(GLuint64);
+        const int32_t vertices_size = raw_mesh.vertices.size() * sizeof(uint64_t);
         slot_vertices = buffer_allocator_vertices.allocate(vertices_size, raw_mesh.vertices.data());
     }
 
     if (raw_mesh.vertices_translucent.size() != 0) {
-        const int32_t vertices_translucent_size = raw_mesh.vertices_translucent.size() * sizeof(GLuint64);
+        const int32_t vertices_translucent_size = raw_mesh.vertices_translucent.size() * sizeof(uint64_t);
         slot_vertices_translucent = buffer_allocator_vertices.allocate(vertices_translucent_size, raw_mesh.vertices_translucent.data());
     }
 }

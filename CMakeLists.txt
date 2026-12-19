@@ -24,6 +24,9 @@ set(SRC_CPP
     # ./src/game/scenes/GameViewGui.cpp
     # ./src/game/scenes/GameViewGuiWorldEdit.cpp
 
+    ./src/game/renderer/ChunkMesh.cpp
+
+
     ./src/game/world/World.cpp
     ./src/game/world/Chunk.cpp
 

@@ -18,8 +18,8 @@ set(SRC_CPP
     ./Network.cpp
     ./TaskQueue.cpp
     ./bounds/AABB.cpp
+    ./BufferAllocator.cpp
 )
-
 
 # file(GLOB_RECURSE SRC_C CONFIGURE_DEPENDS ./*.c)
 # file(GLOB_RECURSE SRC_CPP CONFIGURE_DEPENDS ./*.cpp)
@@ -48,12 +48,7 @@ target_include_directories(${PROJECT_NAME}
         ${CMAKE_CURRENT_SOURCE_DIR}/include/
 )
 
-
-
 target_link_libraries(${PROJECT_NAME} PUBLIC
-    # glfw
-    # glm
-    # imgui
     WishEngine
 )
 

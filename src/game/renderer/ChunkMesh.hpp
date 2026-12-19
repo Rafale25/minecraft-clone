@@ -1,12 +1,12 @@
 #pragma once
 
-#include <glad/gl.h>
 #include <glm/ext/vector_int3.hpp>
 #include "BufferAllocator.hpp"
+#include <cstdint>
 
 struct ChunkRawMesh {
-    std::vector<GLuint64> vertices;
-    std::vector<GLuint64> vertices_translucent;
+    std::vector<uint64_t> vertices;
+    std::vector<uint64_t> vertices_translucent;
 };
 
 struct ChunkMesh {
