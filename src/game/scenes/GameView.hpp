@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Context.hpp"
+// #include "Context.hpp"
 #include "View.hpp"
 #include "CameraFps.hpp"
 // #include "WorldRenderer.hpp"
@@ -9,9 +9,14 @@
 #include "ServerPacket.hpp"
 #include "TaskQueue.hpp"
 
+#include "Pipeline.hpp"
+#include "UniformBuffer.hpp"
+#include "DescriptorSet.hpp"
+
 class GameView: public View {
 public:
     GameView();
+    ~GameView();
 
     void onUpdate(double time_since_start, float dt);
     void onHideView();
@@ -41,6 +46,29 @@ private:
     // WorldRenderer m_worldRenderer{ctx.width, ctx.height};
     // ScriptsManager m_scriptManager;
 
+    // Rendering
+    struct ShaderData {
+        glm::mat4 projection{1.0f};
+        glm::mat4 view{1.0f};
+        glm::vec4 viewPosition{0.0f};
+        glm::vec4 viewDirection{0.0f};
+        float time{0.0f};
+    };
+
+    UniformBuffer m_uniformBuffer{};
+    ShaderData m_shaderData{};
+    Pipeline m_pipelineSkybox{};
+    Buffer m_cubemapBufferVertex{};
+    Texture m_cubemap{};
+    DescriptorSet m_descriptorSetCubemap{};
+
+    FPSCamera m_camera{};
+
+
+    // ---
+
+
+
     float m_networkTimer = 1.0f;
 
     bool m_showDebugGui = false;
@@ -53,8 +81,6 @@ private:
     bool m_drawPlayerChunk = false;
     bool m_drawPlayerColliders = false;
     bool m_drawHitPoint = false;
-
-    FPSCamera m_camera = {};
 
     // FPSCamera m_camera = {
     //     glm::vec3(0.0f, 0.0, 0.0f), 0.0f, 0.0f,

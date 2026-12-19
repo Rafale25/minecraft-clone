@@ -1,5 +1,7 @@
 #include "GameView.hpp"
 #include "GameState.hpp"
+#include "GraphicsPipelineBuilder.hpp"
+#include "RenderPass.hpp"
 #include "World.hpp"
 #include "Chunk.hpp"
 // #include "Entity.hpp"
@@ -13,6 +15,9 @@
 #include <GLFW/glfw3.h>
 #include <imgui.h>
 #include <glm/gtc/random.hpp>
+
+#include "geometry/geometry.hpp"
+
 
 GameView::GameView(): View()
 {
@@ -42,6 +47,38 @@ GameView::GameView(): View()
         .farPlane = 1000.0,
         .isScreenYInverted = true
     }};
+
+    m_uniformBuffer.create(sizeof(ShaderData));
+
+    const char* paths[6] = {
+        RESSOURCE_PATH "skybox/right.jpg",   // +X
+        RESSOURCE_PATH "skybox/left.jpg",    // -X
+        RESSOURCE_PATH "skybox/top.jpg",     // +Y
+        RESSOURCE_PATH "skybox/bottom.jpg",  // -Y
+        RESSOURCE_PATH "skybox/front.jpg",   // +Z
+        RESSOURCE_PATH "skybox/back.jpg",    // -2
+    };
+
+    m_cubemap.createFromFileCubemap(paths);
+    m_cubemap.createSampler();
+
+    m_descriptorSetCubemap.create(0, 1);
+    m_descriptorSetCubemap.addTexture(m_cubemap.sampler, m_cubemap.imageView);
+
+    Geometry::cube(m_cubemapBufferVertex, glm::vec3(100.0f), glm::vec3(0.0f));
+
+    m_pipelineSkybox = GraphicsPipelineBuilder{}
+        .setShaders("skybox", RESSOURCE_PATH "skybox.slang")
+        .addColorAttachmentFormat(Context::SWAPCHAIN_IMAGE_FORMAT)
+        .setDepthAttachmentFormat(ctx.getDepthImageFormat())
+        .addVertexBinding(0, sizeof(float) * 3)
+        .addDescriptorLayout(m_descriptorSetCubemap.getLayout())
+        .addVertexAttribute(0, 0, VK_FORMAT_R32G32B32_SFLOAT, 0)
+        .setTopology(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST)
+        .setPolygonMode(VK_POLYGON_MODE_FILL)
+        .build();
+
+
 
     client.setCallbackAddEntity([&](auto packet) {
         m_taskQueue.push_safe([=]() {
@@ -94,6 +131,12 @@ GameView::GameView(): View()
     });
 }
 
+GameView::~GameView() {
+    m_pipelineSkybox.destroy();
+    m_cubemap.destroy();
+}
+
+
 void GameView::onHideView()
 {
     Client::instance().Stop();
@@ -102,6 +145,24 @@ void GameView::onHideView()
 
 void GameView::onUpdate(double time_since_start, float dt)
 {
+    const Context& ctx = Context::instance();
+
+    m_camera.update(dt);
+
+    glm::vec3 delta = {
+        ctx.isKeyDown(GLFW_KEY_A) - ctx.isKeyDown(GLFW_KEY_D),
+        ctx.isKeyDown(GLFW_KEY_Q) - ctx.isKeyDown(GLFW_KEY_E),
+        ctx.isKeyDown(GLFW_KEY_W) - ctx.isKeyDown(GLFW_KEY_S)
+    };
+    if (!ctx.isCursorEnabled() && !ImGui::GetIO().WantCaptureKeyboard)
+        m_camera.move(delta);
+
+    m_shaderData.projection = m_camera.getProjection();
+    m_shaderData.view = m_camera.getView();
+    m_shaderData.viewPosition = glm::vec4(m_camera.getPosition(), 0);
+    m_shaderData.viewDirection = glm::vec4(m_camera.forward(), 0);
+    m_shaderData.time = time_since_start;
+
     // legit::Profiler::setEnable(m_showProfilerGui);
 
     // m_scriptManager.update(time_since_start, dt);
@@ -109,7 +170,7 @@ void GameView::onUpdate(double time_since_start, float dt)
     {
         // ScopedTask("player");
         playerMovements(dt);
-        m_camera.update(dt);
+        // m_camera.update(dt);
     }
 
     {
@@ -402,6 +463,46 @@ void GameView::networkUpdate()
 
 void GameView::onDraw(double time_since_start, float dt)
 {
+    VkCommandBuffer cb = Context::instance().getCommandBuffer();
+    Context& ctx = Context::instance();
+
+    m_uniformBuffer.upload(&m_shaderData, sizeof(ShaderData));
+
+    auto pass = RenderPass()
+        .defaultViewportScissor()
+        .color(
+            ctx.getSwapchainImage(),
+            ctx.getSwapchainImageView(),
+            { .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR })
+        .depth(
+            ctx.getDepthTexture(),
+            { .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR });
+
+
+    pass.execute([&]() {
+        VkDeviceSize _vOffset{ 0 };
+
+        {
+            // Cubemap
+            vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipelineSkybox.pipeline);
+            m_descriptorSetCubemap.bind(cb, m_pipelineSkybox.layout);
+
+            vkCmdBindVertexBuffers(cb, 0, 1, &m_cubemapBufferVertex.buffer, &_vOffset);
+            m_uniformBuffer.pushConstant(m_pipelineSkybox.layout, VkShaderStageFlagBits(VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT));
+
+            const VkDeviceSize vertexCount{6*6};
+            vkCmdDraw(cb, vertexCount, 1, 0, 0);
+        }
+    });
+
+    // DebugDraw::instance().drawCube({0, 0, 0});
+    // DebugDraw::instance().drawAndFlush(cb, m_shaderData.projection * m_shaderData.view);
+
+    ImGui::ShowDemoWindow();
+
+
+
+
     {
         // ScopedTask("world_renderer.render");
         // m_worldRenderer.render(m_camera);
@@ -415,24 +516,24 @@ void GameView::onDraw(double time_since_start, float dt)
 }
 
 void GameView::sendTextMessage() {
-    // if (strlen(m_inputTextBuffer) <= 0) return;
-    // Client::instance().sendChatMessagePacket(m_inputTextBuffer);
-    // memset(m_inputTextBuffer, 0, sizeof(m_inputTextBuffer));
+    if (strlen(m_inputTextBuffer) <= 0) return;
+    Client::instance().sendChatMessagePacket(m_inputTextBuffer);
+    memset(m_inputTextBuffer, 0, sizeof(m_inputTextBuffer));
 }
 
 void GameView::placeSphere(const glm::ivec3& center, float radius, BlockType blocktype)
 {
-    // std::vector<glm::ivec3> positions;
+    std::vector<glm::ivec3> positions;
 
-    // int32_t iradius = int32_t(radius);
-    // for (int32_t x = -iradius ; x <= iradius ; ++x) {
-    // for (int32_t y = -iradius ; y <= iradius ; ++y) {
-    // for (int32_t z = -iradius ; z <= iradius ; ++z) {
-    //     glm::ivec3 p = center + glm::ivec3{x, y, z};
-    //     if (glm::distance2(glm::vec3(center), glm::vec3(p)) > radius*radius) continue;
-    //     positions.push_back(p);
-    // }}}
-    // Client::instance().sendBlockBulkEditPacketMonotype(positions, blocktype);
+    int32_t iradius = int32_t(radius);
+    for (int32_t x = -iradius ; x <= iradius ; ++x) {
+    for (int32_t y = -iradius ; y <= iradius ; ++y) {
+    for (int32_t z = -iradius ; z <= iradius ; ++z) {
+        glm::ivec3 p = center + glm::ivec3{x, y, z};
+        if (glm::distance2(glm::vec3(center), glm::vec3(p)) > radius*radius) continue;
+        positions.push_back(p);
+    }}}
+    Client::instance().sendBlockBulkEditPacketMonotype(positions, blocktype);
 }
 
 void GameView::setPlayerPosition(const glm::vec3& p) {
