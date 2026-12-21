@@ -44,7 +44,6 @@ public:
     void gui(float dt);
 
 private:
-    WorldRenderer m_worldRenderer{};
     // ScriptsManager m_scriptManager;
 
     // Rendering
@@ -56,6 +55,7 @@ private:
 
     FPSCamera m_camera{};
     // ---
+    WorldRenderer m_worldRenderer{m_uniformBuffer};
 
 
 

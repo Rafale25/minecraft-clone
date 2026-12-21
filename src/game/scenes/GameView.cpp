@@ -148,10 +148,10 @@ void GameView::onUpdate(double time_since_start, float dt)
     m_shaderData.viewPosition = glm::vec4(m_camera.getPosition(), 0);
     m_shaderData.viewDirection = glm::vec4(m_camera.forward(), 0);
     m_shaderData.time = time_since_start;
-
-    m_shaderData.viewPosition = glm::vec4(m_camera.getPosition(), 0);
-    m_shaderData.viewDirection = glm::vec4(m_camera.forward(), 0);
     m_shaderData.FOV = glm::radians(m_camera.fov);
+
+    m_shaderData.resolution = glm::vec2(ctx.m_framebufferWidth, ctx.m_framebufferHeight);
+    m_shaderData.aspectRatio = (float)ctx.m_framebufferWidth / (float)ctx.m_framebufferHeight;
 
     const glm::vec3 sunDirection = glm::normalize(glm::vec3(0.4, 1.0, 0.2));
     const float sun_dot_angle = glm::dot(glm::normalize(sunDirection), {0.0f, 1.0f, 0.0f});
@@ -159,9 +159,8 @@ void GameView::onUpdate(double time_since_start, float dt)
     m_shaderData.sunDotAngle = sun_dot_angle;
     m_shaderData.sunDirection = glm::vec4(glm::normalize(sunDirection), 0);
 
-    // m_uniformParameters.resolution = glm::vec2(m_framebufferWidth, m_framebufferHeight);
-    // m_uniformParameters.aspectRatio = m_framebufferWidth / m_framebufferHeight;
-
+    m_shaderData.blocks_faces = m_worldRenderer.m_bufferAllocatorVertices.m_buffer.deviceAddress;
+    m_shaderData.chunk_positions = m_worldRenderer.m_ssboChunkPositions.deviceAddress;
 
 
     // legit::Profiler::setEnable(m_showProfilerGui);
@@ -191,7 +190,7 @@ void GameView::onUpdate(double time_since_start, float dt)
 
     {
         // ScopedTask("world_renderer.update");
-        // m_worldRenderer.update();
+        m_worldRenderer.update();
     }
 
     {
@@ -424,7 +423,7 @@ void GameView::deleteFarChunks() // TODO: only do this when moving between chunk
 
     for (const auto &pos : pos_to_delete) {
         World::instance().deleteChunk(pos);
-        // m_worldRenderer.onDeletedChunk(pos);
+        m_worldRenderer.onDeletedChunk(pos);
     }
 }
 
@@ -449,9 +448,9 @@ void GameView::processNewChunks()
             // }
 
         const Chunk* chunk = World::instance().setChunk(chunk_data->pos, chunk_data->blocks);
-        // if (chunk) {
-        //     m_worldRenderer.onAddedChunk(chunk_data->pos);
-        // }
+        if (chunk) {
+            m_worldRenderer.onAddedChunk(chunk_data->pos);
+        }
         delete chunk_data;
     }
 
@@ -482,7 +481,6 @@ void GameView::onDraw(double time_since_start, float dt)
     // VkAttachmentStoreOp      storeOp{ VK_ATTACHMENT_STORE_OP_STORE };
 
 
-
     passCubemap.execute([&]() {
         VkDeviceSize _vOffset{ 0 };
 
@@ -498,20 +496,19 @@ void GameView::onDraw(double time_since_start, float dt)
         }
     });
 
-    DebugDraw::instance().drawAndFlush(cb, m_shaderData.projection_view);
 
     // DebugDraw::instance().drawCube({0, 0, 0});
     // DebugDraw::instance().drawAndFlush(cb, m_shaderData.projection * m_shaderData.view);
 
     // ImGui::ShowDemoWindow();
 
-
-
-
     {
         // ScopedTask("world_renderer.render");
-        // m_worldRenderer.render(m_camera);
+        m_worldRenderer.render(m_camera);
     }
+
+    DebugDraw::instance().drawAndFlush(cb, m_shaderData.projection_view);
+
 
     if (m_showDebugGui) {
         // gui(dt);

@@ -9,7 +9,7 @@
 
 #define PRINT_ERRORS
 
-BufferAllocator::BufferAllocator(const char* name, uint32_t max_memory):
+BufferAllocator::BufferAllocator(const char* name, uint32_t max_memory, VkBufferUsageFlags bufferUsageFlags):
     m_name(name),
     m_maxMemory(max_memory),
     m_availableMemory(max_memory)
@@ -23,7 +23,7 @@ BufferAllocator::BufferAllocator(const char* name, uint32_t max_memory):
 
     logI("[BufferAllocator] Allocated size: {}", max_memory);
 
-    m_buffer.create(max_memory, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+    m_buffer.create(max_memory, bufferUsageFlags); // VK_BUFFER_USAGE_STORAGE_BUFFER_BIT
 
     // glNamedBufferStorage(m_buffer, max_memory, nullptr, GL_DYNAMIC_STORAGE_BIT);
 

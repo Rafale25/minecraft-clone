@@ -29,3 +29,6 @@ int cascadeCount                            INIT(0);
 int shadows_enabled                         INIT(0);
 float TEST_SLIDER_0                         INIT(0.0f);
 float TEST_SLIDER_1                         INIT(0.0f);
+
+BufferBlockFaces blocks_faces               INIT();
+BufferChunkPositions chunk_positions        INIT();

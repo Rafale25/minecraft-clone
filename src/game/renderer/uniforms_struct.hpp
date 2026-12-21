@@ -6,6 +6,9 @@
 #define MAT4 glm::mat4
 #define VEC4 glm::vec4
 #define VEC2 glm::vec2
+#define BufferBlockFaces VkDeviceAddress
+#define BufferChunkPositions VkDeviceAddress
+
 #define INIT(x) {x}
 
 struct uniformsParameters {

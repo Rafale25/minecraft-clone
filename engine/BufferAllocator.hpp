@@ -35,7 +35,7 @@ static constexpr uint64_t MAX_BUFFER_SIZE = 2'147'483'647; // 2^31-1 ~2.147Go
 
 class BufferAllocator {
 public:
-    BufferAllocator(const char* name, uint32_t max_memory);
+    BufferAllocator(const char* name, uint32_t max_memory, VkBufferUsageFlags bufferUsageFlags);
 
     BufferSlot allocate(int32_t size, const void * data);
     void deallocate(const BufferSlot& slot);

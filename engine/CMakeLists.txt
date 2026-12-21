@@ -19,6 +19,7 @@ set(SRC_CPP
     ./TaskQueue.cpp
     ./bounds/AABB.cpp
     ./BufferAllocator.cpp
+    ./Frustum.cpp
     ./ThreadPool.cpp
 )
 

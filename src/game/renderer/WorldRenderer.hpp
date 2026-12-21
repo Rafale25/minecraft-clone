@@ -2,6 +2,7 @@
 
 #include "IWorldRender.hpp"
 #include "ChunkMesh.hpp"
+#include "Pipeline.hpp"
 #include "ShaderProgram.hpp"
 // #include "Shadowmap.hpp"
 // #include "geometry/geometry.hpp"
@@ -12,6 +13,7 @@
 // #include "FpsCamera.hpp"
 #include "CameraFps.hpp"
 // #include "uniforms_struct.hpp"
+#include "UniformBuffer.hpp"
 #include "unordered_dense.h"
 #include <glm/gtx/hash.hpp>
 #include <glm/gtx/euler_angles.hpp>
@@ -28,7 +30,8 @@ class WorldRenderer : public IWorldRenderer
     static constexpr int VERTEX_SIZE = sizeof(uint64_t);
 
 public:
-    WorldRenderer();
+    WorldRenderer(UniformBuffer& ubuffer);
+    ~WorldRenderer();
 
     void onDeletedChunk(const glm::ivec3& chunk_pos) override;
     void onAddedChunk(const glm::ivec3& chunk_pos) override;
@@ -85,6 +88,10 @@ public:
     int32_t m_chunksDrawn;
     bool m_wireframeEnabled = false;
 
+    Pipeline m_pipelineCube{};
+
+    UniformBuffer& ubuffer;
+
     // Framebuffer m_framebuffer;
     // Texture m_textureColor;
     // Texture m_textureWorldPosition;
@@ -128,12 +135,8 @@ public:
     const uint32_t MAX_COMMANDS = 500'000;
     const uint32_t MAX_MEMORY = 1'147'483'647;
 
-    BufferAllocator m_bufferAllocatorVertices {"BufferAllocatorVertice", MAX_MEMORY};
-
-    // GLuint m_chunkVao;
-    // GLuint m_drawCommandBuffer;
-    // GLuint m_ssboChunkPositions;
-    // GLuint m_ssboChunkElementBuffer;
+    // VK_BUFFER_USAGE_VERTEX_BUFFER_BIT
+    BufferAllocator m_bufferAllocatorVertices {"BufferAllocatorVertice", MAX_MEMORY, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT};
 
     Buffer m_drawCommandBuffer;
     Buffer m_ssboChunkPositions;

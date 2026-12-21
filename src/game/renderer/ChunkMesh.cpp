@@ -192,7 +192,13 @@ ChunkRawMesh computeVertexBuffer(const glm::ivec3& chunk_pos)
         }
 
         const glm::ivec3 local_pos = glm::ivec3(x, y, z);
-        auto [texture_handle_lz, texture_handle_hz, texture_handle_lx, texture_handle_hx, texture_handle_ly, texture_handle_hy] = block_textures_ids.at(block);
+        // auto [texture_handle_lz, texture_handle_hz, texture_handle_lx, texture_handle_hx, texture_handle_ly, texture_handle_hy] = block_textures_ids.at(block);
+        uint32_t texture_handle_lz = 0;
+        uint32_t texture_handle_hz = 0;
+        uint32_t texture_handle_lx = 0;
+        uint32_t texture_handle_hx = 0;
+        uint32_t texture_handle_ly = 0;
+        uint32_t texture_handle_hy = 0;
 
         makeFace(chunk_raw_mesh, x, y, z, chunkextra, local_pos, Orientation::Front, texture_handle_lz);
         makeFace(chunk_raw_mesh, x, y, z, chunkextra, local_pos, Orientation::Back, texture_handle_hz);
