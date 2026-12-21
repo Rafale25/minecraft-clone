@@ -215,8 +215,7 @@ void WorldRenderer::render(const Camera &camera)
 
     // {
     //     ScopedTask("terrain: generateDrawCommands");
-        generateDrawCommands(commands_opaque, commands_translucent, chunk_positions_opaque, chunk_positions_translucent, view_projection, false);
-        // generateDrawCommands(commands_opaque, commands_translucent, chunk_positions_opaque, chunk_positions_translucent, view_projection, true);
+        generateDrawCommands(commands_opaque, commands_translucent, chunk_positions_opaque, chunk_positions_translucent, view_projection, true);
     // }
 
     // { // skybox (render before terrain for transparent geometry)
@@ -459,8 +458,6 @@ void WorldRenderer::renderTerrain(
     auto& ctx = Context::instance();
     auto cb = ctx.getCommandBuffer();
 
-    logD("{}", commands_opaque.size());
-
     auto pass = RenderPass()
         .defaultViewportScissor()
         .color(
@@ -474,22 +471,6 @@ void WorldRenderer::renderTerrain(
         m_ssboChunkPositions.upload(chunk_positions_opaque.data(), sizeof(float) * 4 * chunk_positions_opaque.size());
         m_drawCommandBuffer.upload(commands_opaque.data(), sizeof(commands_opaque[0]) * commands_opaque.size());
 
-
-    // passCubemap.execute([&]() {
-    //     VkDeviceSize _vOffset{ 0 };
-
-    //     {
-    //         // Cubemap
-    //         vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipelineSkybox.pipeline);
-
-    //         vkCmdBindVertexBuffers(cb, 0, 1, &m_cubemapBufferVertex.buffer, &_vOffset);
-    //         m_uniformBuffer.pushConstant(m_pipelineSkybox.layout, VkShaderStageFlagBits(VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT));
-
-    //         const VkDeviceSize vertexCount{6*6};
-    //         vkCmdDraw(cb, vertexCount, 1, 0, 0);
-    //     }
-    // });
-
         pass.execute([&]() {
             VkDeviceSize _vOffset{ 0 };
 
@@ -500,11 +481,9 @@ void WorldRenderer::renderTerrain(
 
                 ubuffer.pushConstant(m_pipelineCube.layout, VkShaderStageFlagBits(VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT));
 
-                vkCmdDrawIndexedIndirect(cb, m_drawCommandBuffer.buffer, 0, commands_opaque.size(), 0);
+                vkCmdDrawIndexedIndirect(cb, m_drawCommandBuffer.buffer, 0, commands_opaque.size(), sizeof(VkDrawIndexedIndirectCommand));
             }
         });
-
-
 
 
 

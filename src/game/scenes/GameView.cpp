@@ -478,9 +478,6 @@ void GameView::onDraw(double time_since_start, float dt)
             ctx.getDepthTexture(),
             { .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR });
 
-    // VkAttachmentStoreOp      storeOp{ VK_ATTACHMENT_STORE_OP_STORE };
-
-
     passCubemap.execute([&]() {
         VkDeviceSize _vOffset{ 0 };
 
