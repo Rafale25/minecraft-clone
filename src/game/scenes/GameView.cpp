@@ -17,6 +17,13 @@
 
 #include "geometry/geometry.hpp"
 
+#include <glm/ext/vector_int3.hpp>
+#include <glm/common.hpp>
+inline bool isInManhattanDistance(const glm::ivec3& a, const glm::ivec3& b, int32_t distance) {
+    const glm::ivec3 v = glm::abs(a - b);
+    return v.x <= distance && v.y <= distance && v.z <= distance;
+}
+
 
 GameView::GameView(): View()
 {
@@ -409,17 +416,17 @@ void GameView::deleteFarChunks() // TODO: only do this when moving between chunk
 
     std::vector<glm::ivec3> pos_to_delete;
 
-    // auto& world_chunks = World::instance().m_chunks;
-    // for (const auto& [pos, chunk] : world_chunks) {
+    auto& world_chunks = World::instance().m_chunks;
+    for (const auto& [pos, chunk] : world_chunks) {
 
-    //     bool is_in_view_distance = isInManhattanDistance(
-    //                                 World::worldToChunkCoord(m_camera.getPosition()),
-    //                                 chunk->pos,
-    //                                 GameState::getRenderDistance() + m_worldRenderer.CHUNK_DELETE_DISTANCE_OFFSET);
-    //     if (!is_in_view_distance) {
-    //         pos_to_delete.push_back(pos);
-    //     }
-    // }
+        bool is_in_view_distance = isInManhattanDistance(
+                                    World::worldToChunkCoord(m_camera.getPosition()),
+                                    chunk->pos,
+                                    GameState::getRenderDistance() + m_worldRenderer.CHUNK_DELETE_DISTANCE_OFFSET);
+        if (!is_in_view_distance) {
+            pos_to_delete.push_back(pos);
+        }
+    }
 
     for (const auto &pos : pos_to_delete) {
         World::instance().deleteChunk(pos);

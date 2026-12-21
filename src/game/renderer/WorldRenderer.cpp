@@ -468,24 +468,23 @@ void WorldRenderer::renderTerrain(
             ctx.getDepthTexture(),
             { .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR });
 
+        // Wait for gpu to finish with previous frame becore overwriting data
+        // TODO: replace this with something more efficient
+        vkDeviceWaitIdle(ctx.getDevice());
+
         m_ssboChunkPositions.upload(chunk_positions_opaque.data(), sizeof(float) * 4 * chunk_positions_opaque.size());
         m_drawCommandBuffer.upload(commands_opaque.data(), sizeof(commands_opaque[0]) * commands_opaque.size());
 
         pass.execute([&]() {
             VkDeviceSize _vOffset{ 0 };
-
             {
                 vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipelineCube.pipeline);
-
                 vkCmdBindIndexBuffer(cb, m_ssboChunkElementBuffer.buffer, 0, VK_INDEX_TYPE_UINT32); // VK_INDEX_TYPE_UINT16
-
                 ubuffer.pushConstant(m_pipelineCube.layout, VkShaderStageFlagBits(VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT));
 
                 vkCmdDrawIndexedIndirect(cb, m_drawCommandBuffer.buffer, 0, commands_opaque.size(), sizeof(VkDrawIndexedIndirectCommand));
             }
         });
-
-
 
     // glBindVertexArray(m_chunkVao);
     // glVertexArrayVertexBuffer(m_chunkVao, 0, m_bufferAllocatorVertices.getBufferObject(), 0, 1 * VERTEX_SIZE); // Not needed anymore but crashes without
