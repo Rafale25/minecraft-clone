@@ -19,6 +19,7 @@ set(SRC_CPP
     ./TaskQueue.cpp
     ./bounds/AABB.cpp
     ./BufferAllocator.cpp
+    ./ThreadPool.cpp
 )
 
 # file(GLOB_RECURSE SRC_C CONFIGURE_DEPENDS ./*.c)

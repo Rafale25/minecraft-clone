@@ -25,6 +25,7 @@ set(SRC_CPP
     # ./src/game/scenes/GameViewGuiWorldEdit.cpp
 
     ./src/game/renderer/ChunkMesh.cpp
+    ./src/game/renderer/WorldRenderer.cpp
 
 
     ./src/game/world/World.cpp
@@ -48,7 +49,7 @@ target_include_directories(${PROJECT_NAME}
     PRIVATE
         ./src/game/
         # ./src/game/scripting/
-        # ./src/game/renderer/
+        ./src/game/renderer/
         ./src/game/world/
         ./src/game/scenes/
         ./src/game/network/Client/

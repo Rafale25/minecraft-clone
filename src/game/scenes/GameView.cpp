@@ -1,13 +1,14 @@
 #include "GameView.hpp"
 #include "GameState.hpp"
 #include "GraphicsPipelineBuilder.hpp"
+#include "Logger.hpp"
 #include "RenderPass.hpp"
 #include "World.hpp"
 #include "Chunk.hpp"
 // #include "Entity.hpp"
 #include "AABB.hpp"
 #include "command_line_args.h"
-// #include "DebugDraw.hpp"
+#include "DebugDraw.hpp"
 // #include "Profiler.hpp"
 #include "Client.hpp" // include before GLFW to avoid macro redefinition warning with MSVC
 #include <GLFW/glfw3.h>
@@ -59,9 +60,9 @@ GameView::GameView(): View()
         .setTopology(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST)
         .setPolygonMode(VK_POLYGON_MODE_FILL)
         .setCullMode(VK_CULL_MODE_NONE)
+        .setDepthTest(VK_FALSE)
+        .setDepthWrite(VK_FALSE)
         .build();
-
-
 
     client.setCallbackAddEntity([&](auto packet) {
         m_taskQueue.push_safe([=]() {
@@ -124,14 +125,12 @@ void GameView::onEnterView() {}
 void GameView::onExitView()
 {
     Client::instance().Stop();
-    // m_worldRenderer.m_threadPool.stop();
+    m_worldRenderer.m_threadPool.stop();
 }
 
 void GameView::onUpdate(double time_since_start, float dt)
 {
     const Context& ctx = Context::instance();
-
-    m_camera.update(dt);
 
     glm::vec3 delta = {
         ctx.isKeyDown(GLFW_KEY_A) - ctx.isKeyDown(GLFW_KEY_D),
@@ -172,7 +171,7 @@ void GameView::onUpdate(double time_since_start, float dt)
     {
         // ScopedTask("player");
         playerMovements(dt);
-        // m_camera.update(dt);
+        m_camera.update(dt);
     }
 
     {
@@ -200,7 +199,7 @@ void GameView::onUpdate(double time_since_start, float dt)
         World::instance().updateEntities();
     }
 
-    // m_playerBlockRaycastHit = World::instance().blockRaycast(m_camera.getPosition(), m_camera.forward(), 16);
+    m_playerBlockRaycastHit = World::instance().blockRaycast(m_camera.getPosition(), m_camera.forward(), 16);
 
     m_networkTimer -= dt;
     if (m_networkTimer <= 0.0f) {
@@ -209,11 +208,11 @@ void GameView::onUpdate(double time_since_start, float dt)
     }
 
     // if (m_playerBlockRaycastHit.blocktype != BlockType::Air) {
-    //     DebugDraw::instance().drawCube(glm::vec3(m_playerBlockRaycastHit.block_pos) + 0.5f, 1.0f, {0.8f, 0.8f, 0.8f});
+        // DebugDraw::instance().drawCube(glm::vec3(m_playerBlockRaycastHit.block_pos) + 0.5f, 1.0f, {0.8f, 0.8f, 0.8f});
 
-    //     if (m_drawHitPoint) {
-    //         DebugDraw::instance().drawSphere(m_playerBlockRaycastHit.world_pos, 0.05f);
-    //     }
+        // if (m_drawHitPoint) {
+            // DebugDraw::instance().drawSphere(m_playerBlockRaycastHit.world_pos, 0.05f);
+        // }
     // }
 
     // if (m_showDebugGui) {
@@ -223,9 +222,9 @@ void GameView::onUpdate(double time_since_start, float dt)
     // }
 
     // if (m_drawChunksBorders) {
-    //     for (const auto& [pos, chunk] : World::instance().m_chunks) {
-    //         DebugDraw::instance().drawCube(glm::vec3(pos * CHUNK_SIZE) + glm::vec3(int(CHUNK_SIZE / 2)), CHUNK_SIZE);
-    //     }
+        for (const auto& [pos, chunk] : World::instance().m_chunks) {
+            DebugDraw::instance().drawCube(glm::vec3(pos * CHUNK_SIZE) + glm::vec3(int(CHUNK_SIZE / 2)), CHUNK_SIZE);
+        }
     // }
 
     // if (m_drawPlayerChunk) {
@@ -265,9 +264,9 @@ void GameView::onUpdate(double time_since_start, float dt)
     // }
 
     // if (m_blockSelectionMode) {
-    //     const glm::ivec3 min = glm::min(m_blockA, m_blockB);
-    //     const glm::ivec3 max = glm::max(m_blockA, m_blockB);
-    //     DebugDraw::instance().drawCuboidMinMax(min, max + 1);
+        // const glm::ivec3 min = glm::min(m_blockA, m_blockB);
+        // const glm::ivec3 max = glm::max(m_blockA, m_blockB);
+        // DebugDraw::instance().drawCuboidMinMax(min, max + 1);
     // }
 }
 
@@ -460,7 +459,7 @@ void GameView::processNewChunks()
 
 void GameView::networkUpdate()
 {
-    // Client::instance().sendUpdateEntityPacket(m_camera.getPosition(), m_camera.getYaw() + glm::pi<float>(), - m_camera.getPitch());
+    Client::instance().sendUpdateEntityPacket(m_camera.getPosition(), m_camera.getYaw() + glm::pi<float>(), - m_camera.getPitch());
 }
 
 void GameView::onDraw(double time_since_start, float dt)
@@ -470,7 +469,7 @@ void GameView::onDraw(double time_since_start, float dt)
 
     m_uniformBuffer.upload(&m_shaderData, sizeof(uniformsParameters));
 
-    auto pass = RenderPass()
+    auto passCubemap = RenderPass()
         .defaultViewportScissor()
         .color(
             ctx.getSwapchainImage(),
@@ -480,8 +479,11 @@ void GameView::onDraw(double time_since_start, float dt)
             ctx.getDepthTexture(),
             { .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR });
 
+    // VkAttachmentStoreOp      storeOp{ VK_ATTACHMENT_STORE_OP_STORE };
 
-    pass.execute([&]() {
+
+
+    passCubemap.execute([&]() {
         VkDeviceSize _vOffset{ 0 };
 
         {
@@ -496,10 +498,12 @@ void GameView::onDraw(double time_since_start, float dt)
         }
     });
 
+    DebugDraw::instance().drawAndFlush(cb, m_shaderData.projection_view);
+
     // DebugDraw::instance().drawCube({0, 0, 0});
     // DebugDraw::instance().drawAndFlush(cb, m_shaderData.projection * m_shaderData.view);
 
-    ImGui::ShowDemoWindow();
+    // ImGui::ShowDemoWindow();
 
 
 

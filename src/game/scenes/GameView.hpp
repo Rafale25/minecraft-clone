@@ -3,7 +3,7 @@
 // #include "Context.hpp"
 #include "View.hpp"
 #include "CameraFps.hpp"
-// #include "WorldRenderer.hpp"
+#include "WorldRenderer.hpp"
 #include "BlockRaycastHit.hpp"
 // #include "ScriptsManager.hpp"
 #include "ServerPacket.hpp"
@@ -44,7 +44,7 @@ public:
     void gui(float dt);
 
 private:
-    // WorldRenderer m_worldRenderer{ctx.width, ctx.height};
+    WorldRenderer m_worldRenderer{};
     // ScriptsManager m_scriptManager;
 
     // Rendering

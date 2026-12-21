@@ -28,6 +28,8 @@ struct std::formatter<T>
 
 #define _LOG_TIME_FORMAT "{:%H:%M:%S}"
 
+#define NO_CHRONO_CURRENT_ZONE
+
 #ifdef NO_CHRONO_CURRENT_ZONE
     #define _LOG_CHRONO 0
 #else
