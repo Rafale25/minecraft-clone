@@ -50,7 +50,7 @@ GameView::GameView(): View()
         .yaw = -glm::pi<float>()/2.0f,
         .nearPlane = 0.1,
         .farPlane = 1000.0,
-        .isScreenYInverted = true
+        .isScreenYInverted = false
     }};
 
     m_uniformBuffer.create(sizeof(uniformsParameters));

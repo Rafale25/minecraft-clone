@@ -19,7 +19,7 @@ VSOutput main(VSInput input) {
     VSOutput output;
 
     output.fragPosLocal = input.aPos;
-    output.fragPosLocal.xy *= -1.0;
+    // output.fragPosLocal.xy *= -1.0; // if y inversed
 
     // output.fragPosWorld = aPos + uniforms.viewPosition.xyz;
     output.fragPos = mul(u.projection_view_noviewtranslate, float4(input.aPos, 1.0));

@@ -1,12 +1,18 @@
 // TODO: optimize VS_OUT
 // improve layout & compact stuff
-uint packData(uint orientation, uint isTranslucent, uint isEmissive, uint textureId)
-{
+uint packData(uint orientation, uint isTranslucent, uint isEmissive, uint textureId) {
     return
         ((orientation       & 7)       ) |
         ((isTranslucent     & 1)   << 3) |
         ((isEmissive        & 1)   << 4) |
         ((textureId         & 511) << 5);
+}
+
+void unpackData(uint data, inout uint orientation, inout uint isTranslucent, inout uint isEmissive, inout uint textureId) {
+    orientation =       data       & 7;
+    isTranslucent =    (data >> 3) & 1;
+    isEmissive =       (data >> 4) & 1;
+    textureId =        (data >> 5) & 511;
 }
 
 struct VSInput {
@@ -17,11 +23,11 @@ struct VSInput {
 
 struct VSOutput {
     float4 position : SV_POSITION;
-    // float3 fragPos;
-    // float2 uv;
-    // float ambientOcclusion;
+    float3 fragPos;
+    float2 uv;
+    float ambientOcclusion;
 
-    // flat uint data;
+    nointerpolation uint data;
     // orientation 3 bits
     // isTranslucent 1 bit
     // isEmissive 1 bit
@@ -29,6 +35,8 @@ struct VSOutput {
 };
 
 #include "uniforms.slang"
+#include "skyColor.slang"
+#include "fog.slang"
 
 static const int2 model_face[8] = {
     int2(0, 0), int2(1, 0), int2(1, 1), int2(0, 1),
@@ -66,8 +74,8 @@ int2 rotate_uv(int2 uv, int rot) {
 VSOutput main(VSInput input) {
     VSOutput output;
 
-    uint64_t* blockFacesData = u.blocks_faces;//(uint64_t*)u.blocks_faces;
-    float4* chunkPositions = u.chunk_positions;//(float4*)u.chunk_positions;
+    uint64_t* blockFacesData = u.blocks_faces;
+    float4* chunkPositions = u.chunk_positions;
 
     uint64_t data = blockFacesData[input.baseInstance + input.vertexID / 6];
 
@@ -112,36 +120,26 @@ VSOutput main(VSInput input) {
 
     float ao_factor = float(ao[ao_index[vertex_index]]) / 3.0;
 
-    float3 world_pos = chunkPositions[input.drawID].xyz + block_pos + model_offset;
+    float3 worldPos = chunkPositions[input.drawID].xyz + block_pos + model_offset;
 
-    world_pos.y *= -1.0;
+    // worldPos.y *= -1.0;
 
-    // output.FragPosLightSpace = uniforms.lightSpaceMatrix * float4(world_pos, 1.0);
+    // output.FragPosLightSpace = uniforms.lightSpaceMatrix * float4(worldPos, 1.0);
 
-    output.position = mul(u.projection_view, float4(world_pos, 1.0));
+    output.position = mul(u.projection_view, float4(worldPos, 1.0));
 
-    // output.frag_pos = world_pos;
-    // output.uv = uv;
-    // output.ambient_occlusion = ao_factor;
-    // output.data = packData(orientation, isTranslucent, isEmissive, uint(texture_id));
+    output.fragPos = worldPos;
+    output.uv = uv;
+    output.ambientOcclusion = ao_factor;
+    output.data = packData(orientation, isTranslucent, isEmissive, uint(texture_id));
 
     return output;
 }
 
-[shader("fragment")]
-float4 main(VSOutput input) {
-    return float4(0.0, 1.0, 0.0, 1.0);
-}
+// ---------
 
-/*
-#version 460 core
-#extension GL_ARB_bindless_texture : require
 
-layout(std430, binding = 0) readonly buffer ssbo_texture_handles {
-    sampler2D texture_handles[];
-};
-
-const float3 orientation_normal_table[] = {
+static const float3 orientation_normal_table[6] = {
     float3(0.0, 1.0, 0.0), // Top = 0
     float3(0.0, -1.0, 0.0), // Bottom = 1
     float3(0.0, 0.0, -1.0), // Front = 2
@@ -150,13 +148,118 @@ const float3 orientation_normal_table[] = {
     float3(1.0, 0.0, 0.0), // Right = 5
 };
 
+struct FragOutput {
+    float4 color  : SV_Target0;
+    // float4 normal : SV_Target1;
+    // float  depth  : SV_Depth;
+};
 
-in VS_OUT {
-    float3 frag_pos;
-    vec2 uv;
-    float ambient_occlusion;
-    flat uint data;
-} fs_in;
+#include "SRGB.slang"
+
+[shader("fragment")]
+FragOutput main(VSOutput input, float4 fragCoord : SV_Position) {
+
+    uint orientation;
+    uint isTranslucent;
+    uint isEmissive;
+    uint texture_id;
+    unpackData(input.data, orientation, isTranslucent, isEmissive, texture_id);
+
+    float2 uv = (fragCoord.xy - 0.5*u.resolution.xy) / u.resolution.y;
+
+    float4 color = float4(0.2, 1.0, 0.0, 1.0);
+    // float4 color = texture(texture_handles[fs_in_texture_id], fs_in.uv).rgba;
+    color.rgb = toLinearSRGB(color.rgb); // pow(color.rgb, float3(2.2));
+
+    float3 normal = orientation_normal_table[orientation];
+    float3 lightColor = float3(255.0, 244.0, 196.0) / 255.0;
+
+    // ambient
+    float ambientStrength = 0.15;// 35;
+    float3 ambient = ambientStrength * lightColor;
+
+    // diffuse
+    float diff = max(dot(normal, normalize(u.sunDirection.xyz)), 0.0);
+    float3 diffuse = diff * lightColor;
+
+    if (isTranslucent == 0 && color.a < 0.65) { // magic value
+        discard;
+    }
+
+    // calculate shadow
+    // float shadow = 0.0;
+    // if (uniforms.shadows_enabled == 1) {
+    //     shadow = ShadowCalculation(u_shadowmap, uniforms.view, fs_in.frag_pos, normal, normalize(uniforms.sunDirection.xyz), uniforms.shadow_bias, uniforms.cascadeCount);
+    //     // shadow = float(isInShadow(u_shadowmap, uniforms.view, fs_in.frag_pos)); // non-pcf simple hard shadows
+    // }
+
+    // if cube face is not facing light, then it's in its own shadow
+    // if (dot(normal, uniforms.sunDirection.xyz) < 0.0
+    // || uniforms.sunDirection.y < 0.0) // if sun is under the ground (points up)
+    //     shadow = 1.0;
+
+
+    // if (fs_in_isEmissive == 1) {
+    //     shadow = 0.0;
+    //     diffuse = lightColor;
+    // }
+
+    float3 lighting = (ambient + diffuse) * color.rgb;
+    // float3 lighting = (ambient + (1.0 - shadow) * diffuse) * color.rgb;
+
+
+    if (u.ambient_occlusion_enabled == 1) {
+        lighting = lerp(lighting * (1.0 - u.ambient_occlusion_strength), lighting, input.ambientOcclusion);
+    }
+
+    { // FOG
+        float3 worldPos = input.fragPos;
+        float3 delta = worldPos - u.viewPosition.xyz;
+        float fragDistance = length(delta);
+        float3 ray = normalize(delta);
+        float3 skyColor = getSkyColor(ray, u.sunDotAngle);
+        float3 rd = normalize(worldPos - u.viewPosition.xyz);
+        lighting = applyFog(lighting, fragDistance, rd, u.sunDirection.xyz, skyColor, u.fogDensity);
+    }
+
+
+// #define DEBUG_SHADOWMAP_LAYER
+// #ifdef DEBUG_SHADOWMAP_LAYER
+//     int layer = getShadowMapLayer(u.view, fs_in.frag_pos, u.cascadeCount);
+//     float3 layerColor;
+//     if (layer == 0) {
+//         layerColor = float3(1.0, 0.0, 0.0);
+//     } else if (layer == 1) {
+//         layerColor = float3(0.0, 1.0, 0.0);
+//     } else if (layer == 2) {
+//         layerColor = float3(0.0, 0.0, 1.0);
+//     } else if (layer == 3) {
+//         layerColor = float3(1.0, 0.0, 1.0);
+//     }
+
+//     lighting = mix(lighting, layerColor, 0.4);
+// #endif
+
+
+    FragOutput output;
+    // output.color = float4(0.0, 1.0, 0.0, 1.0);
+    output.color = float4(lighting, color.a);
+    // gPosition = fs_in.frag_pos;
+    // gNormals = normal;
+    return output;
+}
+
+
+
+
+
+/*
+#version 460 core
+#extension GL_ARB_bindless_texture : require
+
+layout(std430, binding = 0) readonly buffer ssbo_texture_handles {
+    sampler2D texture_handles[];
+};
 
 #include "uniforms.glsl"
 #include "shadowmapping.glsl"
@@ -169,14 +272,6 @@ layout (location = 1) out float3 gPosition;
 layout (location = 2) out float3 gNormals;
 
 uniform sampler2DArray u_shadowmap;
-
-void unpackData(uint data, inout uint orientation, inout uint isTranslucent, inout uint isEmissive, inout uint textureId)
-{
-    orientation =       data       & 7;
-    isTranslucent =    (data >> 3) & 1;
-    isEmissive =       (data >> 4) & 1;
-    textureId =        (data >> 5) & 511;
-}
 
 void main()
 {
