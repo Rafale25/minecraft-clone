@@ -54,8 +54,8 @@ WorldRenderer::WorldRenderer(UniformBuffer& ubuffer): ubuffer(ubuffer)
         .addColorAttachmentFormat(Context::SWAPCHAIN_IMAGE_FORMAT)
         .setDepthAttachmentFormat(ctx.getDepthImageFormat())
         .setTopology(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST)
-        .setPolygonMode(VK_POLYGON_MODE_FILL)
-        .setCullMode(VK_CULL_MODE_NONE)
+        //.setPolygonMode(VK_POLYGON_MODE_FILL)
+        .setCullMode(VK_CULL_MODE_BACK_BIT)
         .build();
 
 
@@ -425,11 +425,11 @@ void WorldRenderer::generateDrawCommands(
         if (mesh.slot_vertices.start != -1) {
             chunk_positions_opaque.push_back(glm::vec4(chunk_pos * CHUNK_SIZE, 1.0f));
             commands_opaque.push_back({
-                (uint32_t)(mesh.slot_vertices.size / VERTEX_SIZE) * 6, // one face if 2 triangles, 6 vertices
-                1u,
-                0u,
-                0, // don't need it first vertex so set it at 0 to avoid crash/bug
-                (uint32_t)(mesh.slot_vertices.start / VERTEX_SIZE), // pass first vertex information by using this field that get sent to gl_BaseInstance
+                .indexCount    = (uint32_t)(mesh.slot_vertices.size / VERTEX_SIZE) * 6, // one face if 2 triangles, 6 vertices
+                .instanceCount = 1u,
+                .firstIndex    = 0u,
+                .vertexOffset  = 0, // don't need it first vertex so set it at 0 to avoid crash/bug
+                .firstInstance = (uint32_t)(mesh.slot_vertices.start / VERTEX_SIZE), // pass first vertex information by using this field that get sent to gl_BaseInstance
             });
         }
 
