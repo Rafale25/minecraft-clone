@@ -1,5 +1,6 @@
 #pragma once
 
+#include "DescriptorSet.hpp"
 #include "IWorldRender.hpp"
 #include "ChunkMesh.hpp"
 #include "Pipeline.hpp"
@@ -88,6 +89,8 @@ public:
     int32_t m_chunksDrawn;
     bool m_wireframeEnabled = false;
 
+    Texture my_texture{};
+    DescriptorSet m_descriptorSet{};
     Pipeline m_pipelineCube{};
 
     UniformBuffer& ubuffer;

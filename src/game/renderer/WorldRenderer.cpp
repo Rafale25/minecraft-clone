@@ -46,6 +46,13 @@ WorldRenderer::WorldRenderer(UniformBuffer& ubuffer): ubuffer(ubuffer)
         dst[i + 5] = i + 2;
     }
 
+    my_texture.createFromFile(RESSOURCE_PATH "textures/dirt.png");
+    my_texture.createSampler(VK_FILTER_NEAREST, VK_FILTER_NEAREST);
+
+    m_descriptorSet.create(0, 1);
+    m_descriptorSet.addTexture(my_texture.sampler, my_texture.imageView);
+
+
     // Needed if memory is not coherent
     // vmaFlushAllocation(ctx.getVmaAllocator(), m_ssboChunkElementBuffer.allocation, 0, sizeof(uint32_t) * CHUNK_BLOCK_COUNT * 6 * 6);
 
@@ -54,6 +61,7 @@ WorldRenderer::WorldRenderer(UniformBuffer& ubuffer): ubuffer(ubuffer)
         .addColorAttachmentFormat(Context::SWAPCHAIN_IMAGE_FORMAT)
         .setDepthAttachmentFormat(ctx.getDepthImageFormat())
         .setTopology(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST)
+        .addDescriptorLayout(m_descriptorSet.getLayout())
         //.setPolygonMode(VK_POLYGON_MODE_FILL)
         .setCullMode(VK_CULL_MODE_BACK_BIT)
         .build();
@@ -479,6 +487,8 @@ void WorldRenderer::renderTerrain(
             VkDeviceSize _vOffset{ 0 };
             {
                 vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipelineCube.pipeline);
+                m_descriptorSet.bind(cb, m_pipelineCube.layout);
+
                 vkCmdBindIndexBuffer(cb, m_ssboChunkElementBuffer.buffer, 0, VK_INDEX_TYPE_UINT32); // VK_INDEX_TYPE_UINT16
                 ubuffer.pushConstant(m_pipelineCube.layout, VkShaderStageFlagBits(VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT));
 
