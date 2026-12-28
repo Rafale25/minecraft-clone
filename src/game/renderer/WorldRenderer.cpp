@@ -3,11 +3,12 @@
 #include "GraphicsPipelineBuilder.hpp"
 #include "Logger.hpp"
 #include "RenderPass.hpp"
+#include "TextureManager.hpp"
 #include "World.hpp"
 #include "Chunk.hpp"
 #include "camera/Camera.hpp"
 #include "AABB.hpp"
-// #include "BlockTextureManager.hpp"
+#include "BlockTextureManager.hpp"
 // #include "DebugDraw.hpp"
 // #include "VAO.hpp"
 // #include "ChunkMesh.hpp"
@@ -46,12 +47,23 @@ WorldRenderer::WorldRenderer(UniformBuffer& ubuffer): ubuffer(ubuffer)
         dst[i + 5] = i + 2;
     }
 
-    my_texture.createFromFile(RESSOURCE_PATH "textures/dirt.png");
-    my_texture.createSampler(VK_FILTER_NEAREST, VK_FILTER_NEAREST);
+    BlockTextureManager::loadAllTextures();
 
-    m_descriptorSet.create(0, 1);
-    m_descriptorSet.addTexture(my_texture.sampler, my_texture.imageView);
+    const auto& textureManager = TextureManager::instance();
 
+    m_descLayout
+        .add({ .binding = 0, .count = 1, .type = VK_DESCRIPTOR_TYPE_SAMPLER })
+        .add({ .binding = 1, .count = static_cast<uint32_t>(textureManager.m_textures.size()), .type = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, .flags = VK_DESCRIPTOR_BINDING_VARIABLE_DESCRIPTOR_COUNT_BIT | VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT})
+        .build();
+
+    m_descriptorSet.create(m_descLayout);
+
+    m_sampler.create(VK_FILTER_NEAREST, VK_FILTER_NEAREST, VK_SAMPLER_MIPMAP_MODE_LINEAR);
+    m_descriptorSet.writeSampler(0, 0, m_sampler.handle);
+
+    for (const ManagedTexture& m : textureManager.m_textures) {
+        m_descriptorSet.writeTexture(1, m.index, m.texture.imageView);
+    }
 
     // Needed if memory is not coherent
     // vmaFlushAllocation(ctx.getVmaAllocator(), m_ssboChunkElementBuffer.allocation, 0, sizeof(uint32_t) * CHUNK_BLOCK_COUNT * 6 * 6);

@@ -1,12 +1,10 @@
 #pragma once
 
 #include "enums.hpp"
+#include "Texture.hpp"
 #include <array>
 #include <vector>
 #include <unordered_map>
-
-typedef uint64_t GLuint64;
-typedef unsigned int GLuint;
 
 class BlockTextureManager
 {
@@ -59,7 +57,11 @@ private:
     };
 
 public:
-    std::unordered_map<BlockType, std::array<GLuint64, 6>> m_blockTexturesHandles;
-    mutable std::unordered_map<BlockType, std::array<GLuint, 6>> m_blockTexturesIds; // map blocktype to ids
-    std::vector<GLuint64> m_texturesHandles; // index is texture id and value is the texture handle
+
+std::unordered_map<BlockType, std::array<uint32_t, 6>> m_blockTexturesIds; // map blocktype to ids
+std::vector<Texture> m_textures; // represent textures_name
+
+// std::unordered_map<BlockType, std::array<GLuint64, 6>> m_blockTexturesHandles;
+// std::unordered_map<BlockType, std::array<GLuint, 6>> m_blockTexturesIds; // map blocktype to ids
+// std::vector<GLuint64> m_texturesHandles; // index is texture id and value is the texture handle
 };

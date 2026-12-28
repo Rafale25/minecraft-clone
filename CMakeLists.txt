@@ -19,6 +19,7 @@ set(SRC_CPP
     ./src/game/enums.cpp
     ./src/game/Entity.cpp
     ./src/game/Blueprint.cpp
+    ./src/game/BlockTextureManager.cpp
 
     ./src/game/scenes/GameView.cpp
     # ./src/game/scenes/GameViewGui.cpp

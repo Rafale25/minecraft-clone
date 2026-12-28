@@ -1,3 +1,4 @@
+
 // TODO: optimize VS_OUT
 // improve layout & compact stuff
 uint packData(uint orientation, uint isTranslucent, uint isEmissive, uint textureId) {
@@ -139,8 +140,11 @@ VSOutput main(VSInput input) {
 // ---------
 
 // Global bindless texture array
-// [[vk::binding(0, 0)]] Texture2D<float4> g_Textures[];
-[[vk::binding(0, 0)]] Sampler2D g_Textures[];
+// [[vk::binding(0, 0)]] Sampler2D g_Textures[];
+
+[[vk::binding(0, 0)]] SamplerState g_Sampler;
+[[vk::binding(1, 0)]] Texture2D<float4> g_Textures[];
+
 
 static const float3 orientation_normal_table[6] = {
     float3(0.0, 1.0, 0.0), // Top = 0
@@ -172,7 +176,10 @@ FragOutput main(VSOutput input, float4 fragCoord : SV_Position) {
 
     // float4 color = float4(0.2, 1.0, 0.0, 1.0);
     // float4 color = texture(texture_handles[fs_in_texture_id], fs_in.uv).rgba;
-    float4 color = g_Textures[0].Sample(input.uv).rgba;
+    // float4 color = g_Textures[0].Sample(input.uv).rgba;
+    // float4 color = g_Textures[texture_id].Sample(input.uv).rgba;
+    float4 color = g_Textures[NonUniformResourceIndex(texture_id)].Sample(g_Sampler, input.uv);
+
     color.rgb = toLinearSRGB(color.rgb); // pow(color.rgb, float3(2.2));
 
     float3 normal = orientation_normal_table[orientation];

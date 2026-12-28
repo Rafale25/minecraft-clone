@@ -1,8 +1,17 @@
 #pragma once
 
-#include <glad/gl.h>
+#include <Texture.hpp>
+#include <vulkan/vulkan_core.h>
 #include <string>
+#include <tuple>
+#include <vector>
 #include <unordered_map>
+
+struct ManagedTexture {
+    uint32_t index;
+    std::string path;
+    Texture texture;
+};
 
 class TextureManager
 {
@@ -15,14 +24,14 @@ public:
     TextureManager(TextureManager&&) = delete;
     TextureManager& operator=(TextureManager&&) = delete;
 
-    static TextureManager& instance()
-    {
+    static TextureManager& instance() {
         static TextureManager instance;
         return instance;
     }
 
-    GLuint loadTexture(const char* path, int32_t format=GL_RGB, int32_t min_filter=GL_LINEAR, int32_t max_filter=GL_LINEAR, int32_t wrap=GL_REPEAT);
+    ManagedTexture loadTexture(const char* path, VkFilter minFilter, VkFilter magFilter);
 
-private:
-    std::unordered_map<std::string, GLuint> m_textures;
+// private:
+    // std::unordered_map<std::string, Texture> m_textures;
+    std::vector<ManagedTexture> m_textures;
 };

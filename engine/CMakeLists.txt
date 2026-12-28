@@ -21,6 +21,7 @@ set(SRC_CPP
     ./BufferAllocator.cpp
     ./Frustum.cpp
     ./ThreadPool.cpp
+    ./TextureManager.cpp
 )
 
 # file(GLOB_RECURSE SRC_C CONFIGURE_DEPENDS ./*.c)
