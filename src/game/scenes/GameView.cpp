@@ -211,13 +211,13 @@ void GameView::onUpdate(double time_since_start, float dt)
         networkUpdate();
     }
 
-    // if (m_playerBlockRaycastHit.blocktype != BlockType::Air) {
-        // DebugDraw::instance().drawCube(glm::vec3(m_playerBlockRaycastHit.block_pos) + 0.5f, 1.0f, {0.8f, 0.8f, 0.8f});
+    if (m_playerBlockRaycastHit.blocktype != BlockType::Air) {
+        DebugDraw::instance().drawCube(glm::vec3(m_playerBlockRaycastHit.block_pos) + 0.5f, 1.0f, {0.8f, 0.8f, 0.8f});
 
-        // if (m_drawHitPoint) {
-            // DebugDraw::instance().drawSphere(m_playerBlockRaycastHit.world_pos, 0.05f);
-        // }
-    // }
+        if (m_drawHitPoint) {
+            DebugDraw::instance().drawSphere(m_playerBlockRaycastHit.world_pos, 0.05f);
+        }
+    }
 
     // if (m_showDebugGui) {
     //     for (const auto& e : World::instance().m_entities) {
@@ -225,53 +225,53 @@ void GameView::onUpdate(double time_since_start, float dt)
     //     }
     // }
 
-    // if (m_drawChunksBorders) {
+    if (m_drawChunksBorders) {
         for (const auto& [pos, chunk] : World::instance().m_chunks) {
             DebugDraw::instance().drawCube(glm::vec3(pos * CHUNK_SIZE) + glm::vec3(int(CHUNK_SIZE / 2)), CHUNK_SIZE);
         }
-    // }
+    }
 
-    // if (m_drawPlayerChunk) {
-    //     for (int32_t i = 0; i <= CHUNK_SIZE ; ++i) {
-    //         const glm::vec3 py00 = glm::floor(m_camera.getPosition() / CHUNK_SIZEF) * CHUNK_SIZEF + glm::vec3(0.0f, (float)i, 0.0f);
-    //         const glm::vec3 py11 = glm::floor(m_camera.getPosition() / CHUNK_SIZEF) * CHUNK_SIZEF + glm::vec3(CHUNK_SIZEF, (float)i, CHUNK_SIZEF);
-    //         const glm::vec3 pz00 = glm::floor(m_camera.getPosition() / CHUNK_SIZEF) * CHUNK_SIZEF + glm::vec3((float)i, 0.0f, 0.0f);
-    //         const glm::vec3 pz11 = glm::floor(m_camera.getPosition() / CHUNK_SIZEF) * CHUNK_SIZEF + glm::vec3((float)i, CHUNK_SIZEF, CHUNK_SIZEF);
-    //         const glm::vec3 px00 = glm::floor(m_camera.getPosition() / CHUNK_SIZEF) * CHUNK_SIZEF + glm::vec3(0.0f, 0.0f, (float)i);
-    //         const glm::vec3 px11 = glm::floor(m_camera.getPosition() / CHUNK_SIZEF) * CHUNK_SIZEF + glm::vec3(CHUNK_SIZEF, CHUNK_SIZEF, (float)i);
+    if (m_drawPlayerChunk) {
+        for (int32_t i = 0; i <= CHUNK_SIZE ; ++i) {
+            const glm::vec3 py00 = glm::floor(m_camera.getPosition() / CHUNK_SIZEF) * CHUNK_SIZEF + glm::vec3(0.0f, (float)i, 0.0f);
+            const glm::vec3 py11 = glm::floor(m_camera.getPosition() / CHUNK_SIZEF) * CHUNK_SIZEF + glm::vec3(CHUNK_SIZEF, (float)i, CHUNK_SIZEF);
+            const glm::vec3 pz00 = glm::floor(m_camera.getPosition() / CHUNK_SIZEF) * CHUNK_SIZEF + glm::vec3((float)i, 0.0f, 0.0f);
+            const glm::vec3 pz11 = glm::floor(m_camera.getPosition() / CHUNK_SIZEF) * CHUNK_SIZEF + glm::vec3((float)i, CHUNK_SIZEF, CHUNK_SIZEF);
+            const glm::vec3 px00 = glm::floor(m_camera.getPosition() / CHUNK_SIZEF) * CHUNK_SIZEF + glm::vec3(0.0f, 0.0f, (float)i);
+            const glm::vec3 px11 = glm::floor(m_camera.getPosition() / CHUNK_SIZEF) * CHUNK_SIZEF + glm::vec3(CHUNK_SIZEF, CHUNK_SIZEF, (float)i);
 
-    //         DebugDraw::instance().drawLine(py00, py00 + glm::vec3{CHUNK_SIZE, 0, 0});
-    //         DebugDraw::instance().drawLine(py00, py00 + glm::vec3{0, 0, CHUNK_SIZE});
-    //         DebugDraw::instance().drawLine(py11, py11 + glm::vec3{-CHUNK_SIZE, 0, 0});
-    //         DebugDraw::instance().drawLine(py11, py11 + glm::vec3{0, 0, -CHUNK_SIZE});
+            DebugDraw::instance().drawLine(py00, py00 + glm::vec3{CHUNK_SIZE, 0, 0});
+            DebugDraw::instance().drawLine(py00, py00 + glm::vec3{0, 0, CHUNK_SIZE});
+            DebugDraw::instance().drawLine(py11, py11 + glm::vec3{-CHUNK_SIZE, 0, 0});
+            DebugDraw::instance().drawLine(py11, py11 + glm::vec3{0, 0, -CHUNK_SIZE});
 
-    //         DebugDraw::instance().drawLine(pz00, pz00 + glm::vec3{0, CHUNK_SIZE, 0});
-    //         DebugDraw::instance().drawLine(pz00, pz00 + glm::vec3{0, 0, CHUNK_SIZE});
-    //         DebugDraw::instance().drawLine(pz11, pz11 + glm::vec3{0, 0, -CHUNK_SIZE});
-    //         DebugDraw::instance().drawLine(pz11, pz11 + glm::vec3{0, -CHUNK_SIZE, 0});
+            DebugDraw::instance().drawLine(pz00, pz00 + glm::vec3{0, CHUNK_SIZE, 0});
+            DebugDraw::instance().drawLine(pz00, pz00 + glm::vec3{0, 0, CHUNK_SIZE});
+            DebugDraw::instance().drawLine(pz11, pz11 + glm::vec3{0, 0, -CHUNK_SIZE});
+            DebugDraw::instance().drawLine(pz11, pz11 + glm::vec3{0, -CHUNK_SIZE, 0});
 
-    //         DebugDraw::instance().drawLine(px00, px00 + glm::vec3{0, CHUNK_SIZE, 0});
-    //         DebugDraw::instance().drawLine(px00, px00 + glm::vec3{CHUNK_SIZE, 0, 0});
-    //         DebugDraw::instance().drawLine(px11, px11 + glm::vec3{-CHUNK_SIZE, 0, 0});
-    //         DebugDraw::instance().drawLine(px11, px11 + glm::vec3{0, -CHUNK_SIZE, 0});
-    //     }
+            DebugDraw::instance().drawLine(px00, px00 + glm::vec3{0, CHUNK_SIZE, 0});
+            DebugDraw::instance().drawLine(px00, px00 + glm::vec3{CHUNK_SIZE, 0, 0});
+            DebugDraw::instance().drawLine(px11, px11 + glm::vec3{-CHUNK_SIZE, 0, 0});
+            DebugDraw::instance().drawLine(px11, px11 + glm::vec3{0, -CHUNK_SIZE, 0});
+        }
 
-    //     for (int32_t z = - 1 ; z <= 1 ; ++z) {
-    //     for (int32_t x = - 1 ; x <= 1 ; ++x) {
-    //         const glm::vec3 p = glm::floor(m_camera.getPosition() / CHUNK_SIZEF) * CHUNK_SIZEF + glm::vec3(x, 0, z) * CHUNK_SIZEF;
-    //         DebugDraw::instance().drawLine(p + glm::vec3(0, -128, 0), p + glm::vec3{0, 128, 0}, {1, 0, 1});
-    //         DebugDraw::instance().drawLine(p + glm::vec3(CHUNK_SIZE, -128, 0), p + glm::vec3{CHUNK_SIZE, 128, 0}, {1, 0, 1});
-    //         DebugDraw::instance().drawLine(p + glm::vec3(0, -128, CHUNK_SIZE), p + glm::vec3{0, 128, CHUNK_SIZE}, {1, 0, 1});
-    //         DebugDraw::instance().drawLine(p + glm::vec3(CHUNK_SIZE, -128, CHUNK_SIZE), p + glm::vec3{CHUNK_SIZE, 128, CHUNK_SIZE}, {1, 0, 1});
-    //     }
-    //     }
-    // }
+        for (int32_t z = - 1 ; z <= 1 ; ++z) {
+        for (int32_t x = - 1 ; x <= 1 ; ++x) {
+            const glm::vec3 p = glm::floor(m_camera.getPosition() / CHUNK_SIZEF) * CHUNK_SIZEF + glm::vec3(x, 0, z) * CHUNK_SIZEF;
+            DebugDraw::instance().drawLine(p + glm::vec3(0, -128, 0), p + glm::vec3{0, 128, 0}, {1, 0, 1});
+            DebugDraw::instance().drawLine(p + glm::vec3(CHUNK_SIZE, -128, 0), p + glm::vec3{CHUNK_SIZE, 128, 0}, {1, 0, 1});
+            DebugDraw::instance().drawLine(p + glm::vec3(0, -128, CHUNK_SIZE), p + glm::vec3{0, 128, CHUNK_SIZE}, {1, 0, 1});
+            DebugDraw::instance().drawLine(p + glm::vec3(CHUNK_SIZE, -128, CHUNK_SIZE), p + glm::vec3{CHUNK_SIZE, 128, CHUNK_SIZE}, {1, 0, 1});
+        }
+        }
+    }
 
-    // if (m_blockSelectionMode) {
-        // const glm::ivec3 min = glm::min(m_blockA, m_blockB);
-        // const glm::ivec3 max = glm::max(m_blockA, m_blockB);
-        // DebugDraw::instance().drawCuboidMinMax(min, max + 1);
-    // }
+    if (m_blockSelectionMode) {
+        const glm::ivec3 min = glm::min(m_blockA, m_blockB);
+        const glm::ivec3 max = glm::max(m_blockA, m_blockB);
+        DebugDraw::instance().drawCuboidMinMax(min, max + 1);
+    }
 }
 
 void GameView::playerMovements(float dt)
@@ -595,15 +595,15 @@ void GameView::onMousePress(int x, int y, int button) {
 
 void GameView::onMouseDrag(int x, int y, int dx, int dy)
 {
-    // if (m_showDebugGui && ImGui::GetIO().WantCaptureMouse) return;
+    if (m_showDebugGui && ImGui::GetIO().WantCaptureMouse) return;
 }
 
 void GameView::onMouseScroll(int scroll_x, int scroll_y)
 {
-    // int32_t block = ((int32_t)m_blockInHand + scroll_y) % ((int32_t)BlockType::INVALID-1);
-    // if (block < 1)
-    //     block += (int32_t)BlockType::INVALID-1;
-    // m_blockInHand = (BlockType)block;
+    int32_t block = ((int32_t)m_blockInHand + scroll_y) % ((int32_t)BlockType::INVALID-1);
+    if (block < 1)
+        block += (int32_t)BlockType::INVALID-1;
+    m_blockInHand = (BlockType)block;
 }
 
 void GameView::onMouseMotion(int x, int y, int dx, int dy)

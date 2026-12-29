@@ -110,13 +110,7 @@ public:
     VkDescriptorSet m_textureNormalsDS{ VK_NULL_HANDLE };
     VkDescriptorSet m_textureVolumetricsDS{ VK_NULL_HANDLE };
 
-
-    // Texture m_textureColor;
-    // Texture m_textureWorldPosition;
-    // Texture m_textureNormals;
     // Texture m_textureDepth;
-
-    // Texture m_textureVolumetrics;
 
     // uniformsParameters m_uniformParameters = {
     //     .fogDensity = 0.0005f,
