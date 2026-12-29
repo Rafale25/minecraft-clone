@@ -5,7 +5,7 @@ struct VSInput {
 struct VSOutput {
     float4 fragPos : SV_POSITION;
     float3 fragPosLocal;
-    // float3 fragPosWorld;
+    float3 fragPosWorld;
 };
 
 [[vk::push_constant]] uniform ImmutablePtr<ShaderData> u;
@@ -21,14 +21,19 @@ VSOutput main(VSInput input) {
     output.fragPosLocal = input.aPos;
     // output.fragPosLocal.xy *= -1.0; // if y inversed
 
-    // output.fragPosWorld = aPos + uniforms.viewPosition.xyz;
+    output.fragPosWorld = input.aPos + u.viewPosition.xyz;
     output.fragPos = mul(u.projection_view_noviewtranslate, float4(input.aPos, 1.0));
 
     return output;
 }
 
+struct FragOutput {
+    float4 color  : SV_Target0;
+    float4 fragPos : SV_Target1;
+};
+
 [shader("fragment")]
-float4 main(VSOutput input) {
+FragOutput main(VSOutput input) {
     float3 ray = normalize(input.fragPosLocal);
     float3 color = getSkyColor(ray, u.sunDotAngle);
     float3 sunColor = float3(1.0, 0.9, 0.7);
@@ -52,6 +57,8 @@ float4 main(VSOutput input) {
 
     mixSunColor(color, sunColor, ray, u.sunDirection.xyz);
 
-    return float4(color, 1.0);
-    // gPosition = fragPosWorld;
+    FragOutput out;
+    out.color = float4(color, 1.0);
+    out.fragPos = float4(input.fragPosWorld, 1.0);
+    return out;
 }

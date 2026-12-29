@@ -33,6 +33,8 @@ WorldRenderer::WorldRenderer(UniformBuffer& ubuffer): ubuffer(ubuffer)
     auto& ctx = Context::instance();
     // m_chunkVao = createVAO(0, "i");
 
+    onResize(ctx.width(), ctx.height());
+
     m_drawCommandBuffer.create(sizeof(VkDrawIndexedIndirectCommand) * MAX_COMMANDS, VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT);
     m_ssboChunkPositions.create(sizeof(float)*4 * MAX_COMMANDS, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
     m_ssboChunkElementBuffer.create(sizeof(uint32_t) * CHUNK_BLOCK_COUNT * 6 * 6, VK_BUFFER_USAGE_INDEX_BUFFER_BIT);
@@ -71,7 +73,9 @@ WorldRenderer::WorldRenderer(UniformBuffer& ubuffer): ubuffer(ubuffer)
 
     m_pipelineCube = GraphicsPipelineBuilder{}
         .setShaders("cube", RESSOURCE_PATH "shaders/cube.slang")
-        .addColorAttachmentFormat(Context::SWAPCHAIN_IMAGE_FORMAT)
+        .addColorAttachmentFormat(m_textureColor.imageCI.format)
+        .addColorAttachmentFormat(m_textureNormals.imageCI.format)
+        .addColorAttachmentFormat(m_textureWorldPosition.imageCI.format)
         .setDepthAttachmentFormat(ctx.getDepthImageFormat())
         .setTopology(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST)
         .addDescriptorLayout(m_descriptorSet.getLayout())
@@ -82,7 +86,9 @@ WorldRenderer::WorldRenderer(UniformBuffer& ubuffer): ubuffer(ubuffer)
 
     m_pipelineSkybox = GraphicsPipelineBuilder{}
         .setShaders("skybox", RESSOURCE_PATH "shaders/skybox.slang")
-        .addColorAttachmentFormat(Context::SWAPCHAIN_IMAGE_FORMAT)
+        .addColorAttachmentFormat(m_textureColor.imageCI.format)
+        // .addColorAttachmentFormat(m_textureNormals.imageCI.format)
+        .addColorAttachmentFormat(m_textureWorldPosition.imageCI.format)
         .setDepthAttachmentFormat(ctx.getDepthImageFormat())
         .addVertexBinding(0, sizeof(float) * 3)
         .addVertexAttribute(0, 0, VK_FORMAT_R32G32B32_SFLOAT, 0)
@@ -92,8 +98,6 @@ WorldRenderer::WorldRenderer(UniformBuffer& ubuffer): ubuffer(ubuffer)
         .setDepthTest(VK_FALSE)
         .setDepthWrite(VK_FALSE)
         .build();
-
-
 
 
     // _shaders.at("cube").use();
@@ -109,8 +113,6 @@ WorldRenderer::WorldRenderer(UniformBuffer& ubuffer): ubuffer(ubuffer)
     //     constexpr GLint rgba[4] = { GL_RED, GL_RED, GL_RED, GL_ONE };
     //     glTextureParameteriv(m_textureView[i], GL_TEXTURE_SWIZZLE_RGBA, (GLint*)&rgba); // to make the texture grayscale in imgui
     // }
-
-    onResize(ctx.width(), ctx.height());
 }
 
 WorldRenderer::~WorldRenderer() {
@@ -155,12 +157,15 @@ void WorldRenderer::render(const Camera &camera)
         .defaultViewportScissor()
         .color(
             m_textureColor,
-            // ctx.getSwapchainImage(),
-            // ctx.getSwapchainImageView(),
             { .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR })
+        .color(
+            m_textureWorldPosition,
+            { .loadOp = VK_ATTACHMENT_LOAD_OP_LOAD })
         .depth(
             ctx.getDepthTexture(),
-            { .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR });
+            { .loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE,
+              .storeOp = VK_ATTACHMENT_STORE_OP_NONE
+            });
 
     passCubemap.execute([&]() {
         VkDeviceSize _vOffset{ 0 };
@@ -395,23 +400,27 @@ void WorldRenderer::onResize(int32_t width, int32_t height) {
     height = glm::max(8, height);
 
     m_textureColor.destroy();
-    m_textureColor.create(VK_FORMAT_R8G8B8A8_UNORM, ctx.width(), ctx.height(), VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, VK_IMAGE_ASPECT_COLOR_BIT);
+    m_textureColor.create(VK_FORMAT_R8G8B8A8_UNORM, width, height, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, VK_IMAGE_ASPECT_COLOR_BIT);
     // VK_FORMAT_R8G8B8A8_SRGB
     // VK_FORMAT_R8G8B8A8_UNORM
 
+    m_textureWorldPosition.destroy();
+    m_textureWorldPosition.create(VK_FORMAT_R32G32B32A32_SFLOAT, width, height, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, VK_IMAGE_ASPECT_COLOR_BIT);
+
+    m_textureNormals.destroy();
+    m_textureNormals.create(VK_FORMAT_R32G32B32A32_SFLOAT, width, height, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, VK_IMAGE_ASPECT_COLOR_BIT);
+
+
     ImGui_ImplVulkan_RemoveTexture(m_textureColorDS);
-    m_textureColorDS = ImGui_ImplVulkan_AddTexture(m_textureColor.imageView, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    m_textureColorDS = ImGui_ImplVulkan_AddTexture(m_textureColor.imageView, VK_IMAGE_LAYOUT_GENERAL);
+    ImGui_ImplVulkan_RemoveTexture(m_textureWorldPositionDS);
+    m_textureWorldPositionDS = ImGui_ImplVulkan_AddTexture(m_textureWorldPosition.imageView, VK_IMAGE_LAYOUT_GENERAL);
+    ImGui_ImplVulkan_RemoveTexture(m_textureNormalsDS);
+    m_textureNormalsDS = ImGui_ImplVulkan_AddTexture(m_textureNormals.imageView, VK_IMAGE_LAYOUT_GENERAL);
 
 
-    // m_framebuffer.destroy();
-    // m_textureColor.destroy();
-    // m_textureWorldPosition.destroy();
-    // m_textureNormals.destroy();
-    // m_textureDepth.destroy();
-    // m_framebufferVolumetrics.destroy();
     // m_textureVolumetrics.destroy();
 
-    // m_framebuffer = Framebuffer();
     // m_textureColor = Texture(width, height, GL_RGB16F, GL_LINEAR, GL_LINEAR, GL_CLAMP_TO_BORDER);
     // m_textureWorldPosition = Texture(width, height, GL_RGB32F, GL_LINEAR, GL_LINEAR, GL_CLAMP_TO_BORDER);
     // m_textureNormals = Texture(width, height, GL_RGB32F, GL_LINEAR, GL_LINEAR, GL_CLAMP_TO_BORDER);
@@ -530,8 +539,12 @@ void WorldRenderer::renderTerrain(
         .defaultViewportScissor()
         .color(
             m_textureColor,
-            // ctx.getSwapchainImage(),
-            // ctx.getSwapchainImageView(),
+            { .loadOp = VK_ATTACHMENT_LOAD_OP_LOAD, })
+        .color(
+            m_textureNormals,
+            { .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR })
+        .color(
+            m_textureWorldPosition,
             { .loadOp = VK_ATTACHMENT_LOAD_OP_LOAD })
         .depth(
             ctx.getDepthTexture(),

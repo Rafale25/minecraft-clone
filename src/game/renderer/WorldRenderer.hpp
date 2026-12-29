@@ -101,19 +101,23 @@ public:
 
 
     Texture m_textureColor;
+    Texture m_textureWorldPosition;
+    Texture m_textureNormals;
+
     VkDescriptorSet m_textureColorDS{ VK_NULL_HANDLE };
+    VkDescriptorSet m_textureWorldPositionDS{ VK_NULL_HANDLE };
+    VkDescriptorSet m_textureNormalsDS{ VK_NULL_HANDLE };
 
-    DescriptorSet m_textureColorDescriptorSet;
 
-    // Framebuffer m_framebuffer;
+    // Texture m_textureWorldVolumetrics;
+
     // Texture m_textureColor;
     // Texture m_textureWorldPosition;
     // Texture m_textureNormals;
     // Texture m_textureDepth;
-    // Framebuffer m_framebufferVolumetrics;
+
     // Texture m_textureVolumetrics;
 
-    // GLuint m_bufferUniformsSSBO;
     // uniformsParameters m_uniformParameters = {
     //     .fogDensity = 0.0005f,
     //     .ambient_occlusion_strength = 0.67f,
@@ -148,7 +152,6 @@ public:
     const uint32_t MAX_COMMANDS = 500'000;
     const uint32_t MAX_MEMORY = 2'147'483'647;
 
-    // VK_BUFFER_USAGE_VERTEX_BUFFER_BIT
     BufferAllocator m_bufferAllocatorVertices {"BufferAllocatorVertice", MAX_MEMORY, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT};
 
     Buffer m_drawCommandBuffer;

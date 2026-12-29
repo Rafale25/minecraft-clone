@@ -153,7 +153,8 @@ static const float3 orientation_normal_table[6] = {
 
 struct FragOutput {
     float4 color  : SV_Target0;
-    // float4 normal : SV_Target1;
+    float4 normal : SV_Target1;
+    float4 fragPos : SV_Target2;
     // float  depth  : SV_Depth;
 };
 
@@ -246,10 +247,9 @@ FragOutput main(VSOutput input, float4 fragCoord : SV_Position) {
 
 
     FragOutput output;
-    // output.color = float4(0.0, 1.0, 0.0, 1.0);
     output.color = float4(lighting, color.a);
-    // gPosition = fs_in.frag_pos;
-    // gNormals = normal;
+    output.normal = float4(normal, 1.0);
+    output.fragPos = float4(input.fragPos, 1.0);
     return output;
 }
 
