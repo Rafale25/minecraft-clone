@@ -57,13 +57,10 @@ private:
     // ---
     WorldRenderer m_worldRenderer{m_uniformBuffer};
 
-
-
     float m_networkTimer = 1.0f;
 
     bool m_showDebugGui = false;
     bool m_showProfilerGui = false;
-    bool m_cursorEnabled = false;
     bool m_vsyncEnabled = true;
     bool m_deleteFarChunks = true;
 

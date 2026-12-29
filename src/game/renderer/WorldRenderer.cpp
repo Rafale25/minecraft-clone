@@ -13,6 +13,7 @@
 // #include "VAO.hpp"
 // #include "ChunkMesh.hpp"
 // #include "Profiler.hpp"
+#include "geometry/geometry.hpp"
 
 #include "glm/ext/quaternion_float.hpp"
 #include "glm/gtc/quaternion.hpp"
@@ -78,6 +79,21 @@ WorldRenderer::WorldRenderer(UniformBuffer& ubuffer): ubuffer(ubuffer)
         .setCullMode(VK_CULL_MODE_BACK_BIT)
         .build();
 
+    Geometry::cube(m_cubemapBufferVertex, glm::vec3(100.0f), glm::vec3(0.0f));
+
+    m_pipelineSkybox = GraphicsPipelineBuilder{}
+        .setShaders("skybox", RESSOURCE_PATH "shaders/skybox.slang")
+        .addColorAttachmentFormat(Context::SWAPCHAIN_IMAGE_FORMAT)
+        .setDepthAttachmentFormat(ctx.getDepthImageFormat())
+        .addVertexBinding(0, sizeof(float) * 3)
+        .addVertexAttribute(0, 0, VK_FORMAT_R32G32B32_SFLOAT, 0)
+        .setTopology(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST)
+        .setPolygonMode(VK_POLYGON_MODE_FILL)
+        .setCullMode(VK_CULL_MODE_NONE)
+        .setDepthTest(VK_FALSE)
+        .setDepthWrite(VK_FALSE)
+        .build();
+
 
     // _shaders.at("cube").use();
     // _shaders.at("cube").setInt("u_shadowmap", 0);
@@ -128,6 +144,9 @@ void WorldRenderer::setDefaultRenderState()
 
 void WorldRenderer::render(const Camera &camera)
 {
+    const auto& ctx = Context::instance();
+    const auto& cb = ctx.getCommandBuffer();
+
     const glm::mat4 camera_projection = camera.getProjection();
     const glm::mat4 camera_view = camera.getView();
     const glm::mat4 view_projection = camera_projection * camera_view;
@@ -135,6 +154,31 @@ void WorldRenderer::render(const Camera &camera)
     // if (!m_isShadowCameraFreezed) {
     //     m_shadowCamera = dynamic_cast<const FPSCamera &>(camera);
     // }
+
+    auto passCubemap = RenderPass()
+        .defaultViewportScissor()
+        .color(
+            ctx.getSwapchainImage(),
+            ctx.getSwapchainImageView(),
+            { .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR })
+        .depth(
+            ctx.getDepthTexture(),
+            { .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR });
+
+    passCubemap.execute([&]() {
+        VkDeviceSize _vOffset{ 0 };
+
+        {
+            // Cubemap
+            vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipelineSkybox.pipeline);
+
+            vkCmdBindVertexBuffers(cb, 0, 1, &m_cubemapBufferVertex.buffer, &_vOffset);
+            ubuffer.pushConstant(m_pipelineSkybox.layout, VkShaderStageFlagBits(VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT));
+
+            const VkDeviceSize vertexCount{6*6};
+            vkCmdDraw(cb, vertexCount, 1, 0, 0);
+        }
+    });
 
     std::vector<VkDrawIndexedIndirectCommand> commands_opaque;
     std::vector<VkDrawIndexedIndirectCommand> commands_translucent;
@@ -307,7 +351,6 @@ void WorldRenderer::render(const Camera &camera)
 
     //     m_quadFS.draw();
     // }
-
 
     // // Post Processing
     // {

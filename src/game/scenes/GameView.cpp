@@ -2,7 +2,6 @@
 #include "GameState.hpp"
 #include "GraphicsPipelineBuilder.hpp"
 #include "Logger.hpp"
-#include "RenderPass.hpp"
 #include "World.hpp"
 #include "Chunk.hpp"
 // #include "Entity.hpp"
@@ -62,7 +61,6 @@ GameView::GameView(): View()
         .addColorAttachmentFormat(Context::SWAPCHAIN_IMAGE_FORMAT)
         .setDepthAttachmentFormat(ctx.getDepthImageFormat())
         .addVertexBinding(0, sizeof(float) * 3)
-        // .addDescriptorLayout(m_descriptorSetCubemap.getLayout())
         .addVertexAttribute(0, 0, VK_FORMAT_R32G32B32_SFLOAT, 0)
         .setTopology(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST)
         .setPolygonMode(VK_POLYGON_MODE_FILL)
@@ -278,8 +276,9 @@ void GameView::onUpdate(double time_since_start, float dt)
 
 void GameView::playerMovements(float dt)
 {
-    if (m_cursorEnabled || ImGui::GetIO().WantCaptureKeyboard) return;
-    const Context& ctx = Context::instance();
+    const auto& ctx = Context::instance();
+
+    if (ctx.isCursorEnabled() || ImGui::GetIO().WantCaptureKeyboard) return;
 
     glm::vec3 delta = {
         ctx.isKeyDown(GLFW_KEY_A) - ctx.isKeyDown(GLFW_KEY_D),
@@ -294,7 +293,7 @@ void GameView::playerMovements(float dt)
 
         m_playerVelocity = {0.0f, 0.0f, 0.0f};
 
-        if (!m_cursorEnabled && !ImGui::GetIO().WantCaptureKeyboard) m_camera.move(delta);
+        if (!ctx.isCursorEnabled() && !ImGui::GetIO().WantCaptureKeyboard) m_camera.move(delta);
         return;
     }
 
@@ -475,32 +474,6 @@ void GameView::onDraw(double time_since_start, float dt)
 
     m_uniformBuffer.upload(&m_shaderData, sizeof(uniformsParameters));
 
-    auto passCubemap = RenderPass()
-        .defaultViewportScissor()
-        .color(
-            ctx.getSwapchainImage(),
-            ctx.getSwapchainImageView(),
-            { .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR })
-        .depth(
-            ctx.getDepthTexture(),
-            { .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR });
-
-    passCubemap.execute([&]() {
-        VkDeviceSize _vOffset{ 0 };
-
-        {
-            // Cubemap
-            vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipelineSkybox.pipeline);
-
-            vkCmdBindVertexBuffers(cb, 0, 1, &m_cubemapBufferVertex.buffer, &_vOffset);
-            m_uniformBuffer.pushConstant(m_pipelineSkybox.layout, VkShaderStageFlagBits(VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT));
-
-            const VkDeviceSize vertexCount{6*6};
-            vkCmdDraw(cb, vertexCount, 1, 0, 0);
-        }
-    });
-
-
     // DebugDraw::instance().drawCube({0, 0, 0});
     // DebugDraw::instance().drawAndFlush(cb, m_shaderData.projection * m_shaderData.view);
 
@@ -515,7 +488,7 @@ void GameView::onDraw(double time_since_start, float dt)
 
 
     if (m_showDebugGui) {
-        // gui(dt);
+        gui(dt);
     }
 
     // drawPlayersNames();
@@ -554,15 +527,6 @@ void GameView::onKeyPress(int key)
         ctx.toggleCursor();
     }
 
-    // if (key == GLFW_KEY_C && !ImGui::GetIO().WantCaptureKeyboard) {
-    //     m_cursorEnabled = !m_cursorEnabled;
-
-    //     if (m_cursorEnabled)
-    //         glfwSetInputMode(ctx.window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
-    //     else
-    //         glfwSetInputMode(ctx.window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
-    // }
-
     // toggle flight when double pressing space
     // if (key == GLFW_KEY_SPACE) {
     //     double t = glfwGetTime();
@@ -584,11 +548,11 @@ void GameView::onKeyPress(int key)
 
     // m_scriptManager.onKeyPress(key);
 
-    // if (!ImGui::GetIO().WantCaptureKeyboard) {
-    //     if (key == GLFW_KEY_P) {
-    //         m_showDebugGui = !m_showDebugGui;
-    //     }
-    // }
+    if (!ImGui::GetIO().WantCaptureKeyboard) {
+        if (key == GLFW_KEY_P) {
+            m_showDebugGui = !m_showDebugGui;
+        }
+    }
 }
 
 void GameView::onMousePress(int x, int y, int button) {

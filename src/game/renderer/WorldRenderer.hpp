@@ -70,10 +70,6 @@ private:
     glm::vec3 getSunDirection() const;
     glm::quat getSunQuaternionRotation() const;
 
-private:
-    // float m_framebufferWidth;
-    // float m_framebufferHeight;
-
 public:
     // Shadowmap m_shadowmap{4096};
     // GLuint m_textureView[4]{};
@@ -92,6 +88,9 @@ public:
 
 
     Texture my_texture{};
+
+    Pipeline m_pipelineSkybox{};
+    Buffer m_cubemapBufferVertex{};
 
     Sampler m_sampler{};
     DescriptorSetLayout m_descLayout{};

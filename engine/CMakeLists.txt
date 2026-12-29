@@ -22,6 +22,8 @@ set(SRC_CPP
     ./Frustum.cpp
     ./ThreadPool.cpp
     ./TextureManager.cpp
+
+    ./utils/mem_info.c
 )
 
 # file(GLOB_RECURSE SRC_C CONFIGURE_DEPENDS ./*.c)

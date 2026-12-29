@@ -3,10 +3,13 @@
 #include "World.hpp"
 #include "worldToScreenSpace.hpp"
 #include "mem_info.h"
+#include <format>
 #include <imgui.h>
 
 void GameView::drawPlayersNames()
 {
+    const auto& ctx = Context::instance();
+
     ImGuiWindowFlags window_flags = 0;
     window_flags |= ImGuiWindowFlags_NoTitleBar;
     window_flags |= ImGuiWindowFlags_NoScrollbar;
@@ -21,7 +24,7 @@ void GameView::drawPlayersNames()
     int32_t idx = 0;
     for (const Entity& e : World::instance().m_entities) {
 
-        glm::ivec2 screen_pos = worldToScreenSpace(e.smoothTransform.position + glm::vec3(0.0f, 0.8f, 0.0f), m_camera.getProjection(), m_camera.getView(), ctx.width, ctx.height);
+        glm::ivec2 screen_pos = worldToScreenSpace(e.smoothTransform.position + glm::vec3(0.0f, 0.8f, 0.0f), m_camera.getProjection(), m_camera.getView(), ctx.width(), ctx.height());
         screen_pos.y -= 20;
         if (glm::dot(m_camera.forward(), glm::normalize(e.smoothTransform.position - m_camera.getPosition())) < 0.2f) {
             continue;
@@ -43,6 +46,8 @@ void GameView::drawPlayersNames()
 
 void GameView::gui(float dt)
 {
+    const auto& ctx = Context::instance();
+
     // ImGui::ShowDemoWindow();
 
     if (m_blockSelectionMode) {
@@ -51,14 +56,14 @@ void GameView::gui(float dt)
 
     ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f), ImGuiCond_Always, ImVec2(0.0f, 0.0f));
 
-    ImGui::Begin("Debug", nullptr, !m_cursorEnabled ? ImGuiWindowFlags_NoInputs : 0);
+    ImGui::Begin("Debug", nullptr, !ctx.isCursorEnabled() ? ImGuiWindowFlags_NoInputs : 0);
 
     if (ImGui::Button("Refresh Scripts")) {
-        m_scriptManager.refresh();
+        // m_scriptManager.refresh();
     }
 
     if (ImGui::Checkbox("VSync", &m_vsyncEnabled)) {
-        ctx.setVsync(m_vsyncEnabled);
+        // ctx.setVsync(m_vsyncEnabled);
     }
 
     ImGui::Checkbox("Profiler", &m_showProfilerGui);

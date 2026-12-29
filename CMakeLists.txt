@@ -22,8 +22,8 @@ set(SRC_CPP
     ./src/game/BlockTextureManager.cpp
 
     ./src/game/scenes/GameView.cpp
-    # ./src/game/scenes/GameViewGui.cpp
-    # ./src/game/scenes/GameViewGuiWorldEdit.cpp
+    ./src/game/scenes/GameViewGui.cpp
+    ./src/game/scenes/GameViewGuiWorldEdit.cpp
 
     ./src/game/renderer/ChunkMesh.cpp
     ./src/game/renderer/WorldRenderer.cpp

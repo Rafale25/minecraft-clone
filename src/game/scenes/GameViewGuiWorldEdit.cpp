@@ -12,10 +12,12 @@ struct BlueprintFileInfo {
 
 void GameView::guiWorldEdit()
 {
+    const auto& ctx = Context::instance();
+
     static Blueprint bp = {};
     static int32_t selected_index = -1;
 
-    ImGui::Begin("WorldEdit", nullptr, !m_cursorEnabled ? ImGuiWindowFlags_NoInputs : 0);
+    ImGui::Begin("WorldEdit", nullptr, !ctx.isCursorEnabled() ? ImGuiWindowFlags_NoInputs : 0);
 
     const std::string path = "blueprints";
     std::vector<BlueprintFileInfo> blueprint_infos;
