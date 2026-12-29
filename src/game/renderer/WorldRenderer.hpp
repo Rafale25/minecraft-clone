@@ -99,6 +99,12 @@ public:
 
     UniformBuffer& ubuffer;
 
+
+    Texture m_textureColor;
+    VkDescriptorSet m_textureColorDS{ VK_NULL_HANDLE };
+
+    DescriptorSet m_textureColorDescriptorSet;
+
     // Framebuffer m_framebuffer;
     // Texture m_textureColor;
     // Texture m_textureWorldPosition;

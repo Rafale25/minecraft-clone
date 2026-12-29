@@ -17,6 +17,7 @@
 
 #include "glm/ext/quaternion_float.hpp"
 #include "glm/gtc/quaternion.hpp"
+#include "imgui_impl_vulkan.h"
 // #include <GLFW/glfw3.h>
 
 inline double nsToMs(int64_t ns) {
@@ -65,7 +66,6 @@ WorldRenderer::WorldRenderer(UniformBuffer& ubuffer): ubuffer(ubuffer)
     for (const ManagedTexture& m : textureManager.m_textures) {
         m_descriptorSet.writeTexture(1, m.index, m.texture.imageView);
     }
-
     // Needed if memory is not coherent
     // vmaFlushAllocation(ctx.getVmaAllocator(), m_ssboChunkElementBuffer.allocation, 0, sizeof(uint32_t) * CHUNK_BLOCK_COUNT * 6 * 6);
 
@@ -75,7 +75,6 @@ WorldRenderer::WorldRenderer(UniformBuffer& ubuffer): ubuffer(ubuffer)
         .setDepthAttachmentFormat(ctx.getDepthImageFormat())
         .setTopology(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST)
         .addDescriptorLayout(m_descriptorSet.getLayout())
-        //.setPolygonMode(VK_POLYGON_MODE_FILL)
         .setCullMode(VK_CULL_MODE_BACK_BIT)
         .build();
 
@@ -95,13 +94,10 @@ WorldRenderer::WorldRenderer(UniformBuffer& ubuffer): ubuffer(ubuffer)
         .build();
 
 
+
+
     // _shaders.at("cube").use();
     // _shaders.at("cube").setInt("u_shadowmap", 0);
-
-    // BlockTextureManager::loadAllTextures();
-    // ssbo_texture_handles = createBufferStorage(BlockTextureManager::Get().m_texturesHandles.data(), BlockTextureManager::Get().m_texturesHandles.size() * sizeof(GLuint64));
-
-    // m_bufferUniformsSSBO = createBufferStorage(nullptr, sizeof(uniformsParameters));
 
     // glGenTextures(m_uniformParameters.cascadeCount, m_textureView);
     // for (int i = 0 ; i < m_uniformParameters.cascadeCount ; ++i) {
@@ -114,7 +110,7 @@ WorldRenderer::WorldRenderer(UniformBuffer& ubuffer): ubuffer(ubuffer)
     //     glTextureParameteriv(m_textureView[i], GL_TEXTURE_SWIZZLE_RGBA, (GLint*)&rgba); // to make the texture grayscale in imgui
     // }
 
-    // onResize(width, height);
+    onResize(ctx.width(), ctx.height());
 }
 
 WorldRenderer::~WorldRenderer() {
@@ -158,8 +154,9 @@ void WorldRenderer::render(const Camera &camera)
     auto passCubemap = RenderPass()
         .defaultViewportScissor()
         .color(
-            ctx.getSwapchainImage(),
-            ctx.getSwapchainImageView(),
+            m_textureColor,
+            // ctx.getSwapchainImage(),
+            // ctx.getSwapchainImageView(),
             { .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR })
         .depth(
             ctx.getDepthTexture(),
@@ -392,11 +389,19 @@ void WorldRenderer::onAddedChunk(const glm::ivec3 &chunk_pos) {
 }
 
 void WorldRenderer::onResize(int32_t width, int32_t height) {
-    // width = glm::max(8, width);
-    // height = glm::max(8, height);
+    const auto& ctx = Context::instance();
 
-    // m_framebufferWidth = width;
-    // m_framebufferHeight = height;
+    width = glm::max(8, width);
+    height = glm::max(8, height);
+
+    m_textureColor.destroy();
+    m_textureColor.create(VK_FORMAT_R8G8B8A8_UNORM, ctx.width(), ctx.height(), VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, VK_IMAGE_ASPECT_COLOR_BIT);
+    // VK_FORMAT_R8G8B8A8_SRGB
+    // VK_FORMAT_R8G8B8A8_UNORM
+
+    ImGui_ImplVulkan_RemoveTexture(m_textureColorDS);
+    m_textureColorDS = ImGui_ImplVulkan_AddTexture(m_textureColor.imageView, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+
 
     // m_framebuffer.destroy();
     // m_textureColor.destroy();
@@ -524,8 +529,9 @@ void WorldRenderer::renderTerrain(
     auto pass = RenderPass()
         .defaultViewportScissor()
         .color(
-            ctx.getSwapchainImage(),
-            ctx.getSwapchainImageView(),
+            m_textureColor,
+            // ctx.getSwapchainImage(),
+            // ctx.getSwapchainImageView(),
             { .loadOp = VK_ATTACHMENT_LOAD_OP_LOAD })
         .depth(
             ctx.getDepthTexture(),
@@ -608,25 +614,25 @@ glm::quat WorldRenderer::getSunQuaternionRotation() const
     return glm::quat_cast(glm::yawPitchRoll(m_sunYaw, m_sunPitch, m_sunRotation));
 }
 
-void WorldRenderer::imguiRender()
-{
-    // static bool _gbuffer_window = false;
-    // ImGui::Checkbox("G-Buffer window", &_gbuffer_window);
-    // if (_gbuffer_window) {
-    //     ImGui::Begin("G-buffer");
-    //         ImGui::BeginGroup();
-    //             ImGui::Text("Volumetrics");
-    //             ImGui::Image((ImTextureID)(intptr_t) world_renderer.m_textureVolumetrics._texture, ImVec2(world_renderer.m_textureVolumetrics._width/1, world_renderer.m_textureVolumetrics._height/1), ImVec2(0, 1), ImVec2(1, 0));
-    //         ImGui::EndGroup();
-    //         ImGui::SameLine();
-    //         ImGui::BeginGroup();
-    //             ImGui::Text("World Position");
-    //             ImGui::Image((ImTextureID)(intptr_t) world_renderer._texture_world_position._texture, ImVec2(world_renderer._texture_world_position._width/4, world_renderer._texture_world_position._height/4), ImVec2(0, 1), ImVec2(1, 0));
-    //         ImGui::EndGroup();
-    //         ImGui::BeginGroup();
-    //             ImGui::Text("Normals");
-    //             ImGui::Image((ImTextureID)(intptr_t) world_renderer._texture_normals._texture, ImVec2(world_renderer._texture_normals._width/4, world_renderer._texture_normals._height/4), ImVec2(0, 1), ImVec2(1, 0));
-    //         ImGui::EndGroup();
-    //     ImGui::End();
-    // }
-}
+// void WorldRenderer::imguiRender()
+// {
+//     // static bool _gbuffer_window = false;
+//     // ImGui::Checkbox("G-Buffer window", &_gbuffer_window);
+//     // if (_gbuffer_window) {
+//     //     ImGui::Begin("G-buffer");
+//     //         ImGui::BeginGroup();
+//     //             ImGui::Text("Volumetrics");
+//     //             ImGui::Image((ImTextureID)(intptr_t) world_renderer.m_textureVolumetrics._texture, ImVec2(world_renderer.m_textureVolumetrics._width/1, world_renderer.m_textureVolumetrics._height/1), ImVec2(0, 1), ImVec2(1, 0));
+//     //         ImGui::EndGroup();
+//     //         ImGui::SameLine();
+//     //         ImGui::BeginGroup();
+//     //             ImGui::Text("World Position");
+//     //             ImGui::Image((ImTextureID)(intptr_t) world_renderer._texture_world_position._texture, ImVec2(world_renderer._texture_world_position._width/4, world_renderer._texture_world_position._height/4), ImVec2(0, 1), ImVec2(1, 0));
+//     //         ImGui::EndGroup();
+//     //         ImGui::BeginGroup();
+//     //             ImGui::Text("Normals");
+//     //             ImGui::Image((ImTextureID)(intptr_t) world_renderer._texture_normals._texture, ImVec2(world_renderer._texture_normals._width/4, world_renderer._texture_normals._height/4), ImVec2(0, 1), ImVec2(1, 0));
+//     //         ImGui::EndGroup();
+//     //     ImGui::End();
+//     // }
+// }

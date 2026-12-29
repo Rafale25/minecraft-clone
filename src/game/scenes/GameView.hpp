@@ -59,7 +59,7 @@ private:
 
     float m_networkTimer = 1.0f;
 
-    bool m_showDebugGui = false;
+    bool m_showDebugGui = true;
     bool m_showProfilerGui = false;
     bool m_vsyncEnabled = true;
     bool m_deleteFarChunks = true;
@@ -68,12 +68,6 @@ private:
     bool m_drawPlayerChunk = false;
     bool m_drawPlayerColliders = false;
     bool m_drawHitPoint = false;
-
-    // FPSCamera m_camera = {
-    //     glm::vec3(0.0f, 0.0, 0.0f), 0.0f, 0.0f,
-    //     60.0f, (float)ctx.width / (float)ctx.height, 0.1f, 5000.0f,
-    //     true
-    // };
 
     BlockType m_blockInHand = BlockType::Grass;
     float m_bulkEditRadius = 4.0f;

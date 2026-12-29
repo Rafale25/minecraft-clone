@@ -474,17 +474,12 @@ void GameView::onDraw(double time_since_start, float dt)
 
     m_uniformBuffer.upload(&m_shaderData, sizeof(uniformsParameters));
 
-    // DebugDraw::instance().drawCube({0, 0, 0});
-    // DebugDraw::instance().drawAndFlush(cb, m_shaderData.projection * m_shaderData.view);
-
-    // ImGui::ShowDemoWindow();
-
     {
         // ScopedTask("world_renderer.render");
         m_worldRenderer.render(m_camera);
     }
 
-    DebugDraw::instance().drawAndFlush(cb, m_shaderData.projection_view);
+    DebugDraw::instance().drawAndFlush(cb, m_shaderData.projection_view, m_worldRenderer.m_textureColor.image, m_worldRenderer.m_textureColor.imageView);
 
 
     if (m_showDebugGui) {
@@ -618,8 +613,7 @@ void GameView::onMouseMotion(int x, int y, int dx, int dy)
 void GameView::onResize(int width, int height)
 {
     m_camera.aspectRatio = static_cast<float>(width) / static_cast<float>(height);
-
-    // m_worldRenderer.onResize(width, height);
+    m_worldRenderer.onResize(width, height);
 }
 
 
