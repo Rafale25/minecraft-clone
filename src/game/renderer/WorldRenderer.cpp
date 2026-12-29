@@ -399,6 +399,8 @@ void WorldRenderer::onResize(int32_t width, int32_t height) {
     width = glm::max(8, width);
     height = glm::max(8, height);
 
+    vkDeviceWaitIdle(ctx.getDevice());
+
     m_textureColor.destroy();
     m_textureColor.create(VK_FORMAT_R8G8B8A8_UNORM, width, height, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, VK_IMAGE_ASPECT_COLOR_BIT);
     // VK_FORMAT_R8G8B8A8_SRGB
@@ -410,29 +412,21 @@ void WorldRenderer::onResize(int32_t width, int32_t height) {
     m_textureNormals.destroy();
     m_textureNormals.create(VK_FORMAT_R32G32B32A32_SFLOAT, width, height, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, VK_IMAGE_ASPECT_COLOR_BIT);
 
+    m_textureVolumetrics.destroy();
+    m_textureVolumetrics.create(VK_FORMAT_R16G16B16A16_SFLOAT, width/4, height/4, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, VK_IMAGE_ASPECT_COLOR_BIT);
 
     ImGui_ImplVulkan_RemoveTexture(m_textureColorDS);
     m_textureColorDS = ImGui_ImplVulkan_AddTexture(m_textureColor.imageView, VK_IMAGE_LAYOUT_GENERAL);
-    ImGui_ImplVulkan_RemoveTexture(m_textureWorldPositionDS);
-    m_textureWorldPositionDS = ImGui_ImplVulkan_AddTexture(m_textureWorldPosition.imageView, VK_IMAGE_LAYOUT_GENERAL);
     ImGui_ImplVulkan_RemoveTexture(m_textureNormalsDS);
     m_textureNormalsDS = ImGui_ImplVulkan_AddTexture(m_textureNormals.imageView, VK_IMAGE_LAYOUT_GENERAL);
+    ImGui_ImplVulkan_RemoveTexture(m_textureWorldPositionDS);
+    m_textureWorldPositionDS = ImGui_ImplVulkan_AddTexture(m_textureWorldPosition.imageView, VK_IMAGE_LAYOUT_GENERAL);
+    ImGui_ImplVulkan_RemoveTexture(m_textureVolumetricsDS);
+    m_textureVolumetricsDS = ImGui_ImplVulkan_AddTexture(m_textureVolumetrics.imageView, VK_IMAGE_LAYOUT_GENERAL);
 
 
-    // m_textureVolumetrics.destroy();
-
-    // m_textureColor = Texture(width, height, GL_RGB16F, GL_LINEAR, GL_LINEAR, GL_CLAMP_TO_BORDER);
-    // m_textureWorldPosition = Texture(width, height, GL_RGB32F, GL_LINEAR, GL_LINEAR, GL_CLAMP_TO_BORDER);
-    // m_textureNormals = Texture(width, height, GL_RGB32F, GL_LINEAR, GL_LINEAR, GL_CLAMP_TO_BORDER);
     // m_textureDepth = Texture(width, height, GL_DEPTH_COMPONENT32F, GL_LINEAR, GL_LINEAR, GL_CLAMP_TO_BORDER); // floating point buffer needed for reversed depth
-    // m_framebuffer.attachTexture(m_textureColor._texture, GL_COLOR_ATTACHMENT0);
-    // m_framebuffer.attachTexture(m_textureWorldPosition._texture, GL_COLOR_ATTACHMENT1);
-    // m_framebuffer.attachTexture(m_textureNormals._texture, GL_COLOR_ATTACHMENT2);
     // m_framebuffer.attachTexture(m_textureDepth._texture, GL_DEPTH_ATTACHMENT);
-
-    // m_framebufferVolumetrics = Framebuffer();
-    // m_textureVolumetrics = Texture(width/4, height/4, GL_RGB16F, GL_LINEAR, GL_LINEAR, GL_CLAMP_TO_BORDER);
-    // m_framebufferVolumetrics.attachTexture(m_textureVolumetrics._texture, GL_COLOR_ATTACHMENT0);
 }
 
 void WorldRenderer::update() {

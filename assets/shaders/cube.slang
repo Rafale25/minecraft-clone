@@ -174,7 +174,7 @@ FragOutput main(VSOutput input, float4 fragCoord : SV_Position) {
     // float4 color = float4(0.2, 1.0, 0.0, 1.0);
     float4 color = g_Textures[NonUniformResourceIndex(texture_id)].Sample(g_Sampler, input.uv);
 
-    color.rgb = toLinearSRGB(color.rgb); // pow(color.rgb, float3(2.2));
+    // color.rgb = toLinearSRGB(color.rgb); // pow(color.rgb, float3(2.2));
 
     float3 normal = orientation_normal_table[orientation];
     float3 lightColor = float3(255.0, 244.0, 196.0) / 255.0;
@@ -204,10 +204,10 @@ FragOutput main(VSOutput input, float4 fragCoord : SV_Position) {
     //     shadow = 1.0;
 
 
-    // if (fs_in_isEmissive == 1) {
-    //     shadow = 0.0;
-    //     diffuse = lightColor;
-    // }
+    if (isEmissive == 1) {
+        // shadow = 0.0;
+        diffuse = lightColor;
+    }
 
     float3 lighting = (ambient + diffuse) * color.rgb;
     // float3 lighting = (ambient + (1.0 - shadow) * diffuse) * color.rgb;

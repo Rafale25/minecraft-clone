@@ -26,6 +26,9 @@ void WorldRenderer::imguiRender()
     ImGui::Image((ImTextureID)m_textureNormalsDS, ImVec2(16*MULT, 9*MULT));
 
     ImGui::Image((ImTextureID)m_textureWorldPositionDS, ImVec2(16*MULT, 9*MULT));
+    ImGui::SameLine();
+    ImGui::Image((ImTextureID)m_textureVolumetricsDS, ImVec2(16*MULT, 9*MULT));
+
     ImGui::End();
 
     // static bool _shadowmap_texture = false;

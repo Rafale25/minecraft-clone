@@ -103,13 +103,13 @@ public:
     Texture m_textureColor;
     Texture m_textureWorldPosition;
     Texture m_textureNormals;
+    Texture m_textureVolumetrics;
 
     VkDescriptorSet m_textureColorDS{ VK_NULL_HANDLE };
     VkDescriptorSet m_textureWorldPositionDS{ VK_NULL_HANDLE };
     VkDescriptorSet m_textureNormalsDS{ VK_NULL_HANDLE };
+    VkDescriptorSet m_textureVolumetricsDS{ VK_NULL_HANDLE };
 
-
-    // Texture m_textureWorldVolumetrics;
 
     // Texture m_textureColor;
     // Texture m_textureWorldPosition;

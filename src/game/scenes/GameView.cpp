@@ -551,8 +551,11 @@ void GameView::onKeyPress(int key)
 }
 
 void GameView::onMousePress(int x, int y, int button) {
-    /*
     if (m_showDebugGui && ImGui::GetIO().WantCaptureMouse) return;
+
+    const auto& ctx = Context::instance();
+
+    logD("onMousePress {} {} {}", x, y, button);
 
     // Pick block
     if (button == GLFW_MOUSE_BUTTON_MIDDLE) {
@@ -573,14 +576,14 @@ void GameView::onMousePress(int x, int y, int button) {
     }
 
     if (button == GLFW_MOUSE_BUTTON_LEFT) {
-        if (ctx.keystate[GLFW_KEY_LEFT_ALT])
+        if (ctx.isKeyDown(GLFW_KEY_LEFT_ALT))
             placeSphere(m_playerBlockRaycastHit.block_pos, m_bulkEditRadius, BlockType::Air);
         else
             if (m_playerBlockRaycastHit.blocktype != BlockType::Air) {
                 Client::instance().sendBreakBlockPacket(m_playerBlockRaycastHit.block_pos);
             }
     } else if (button == GLFW_MOUSE_BUTTON_RIGHT) {
-        if (ctx.keystate[GLFW_KEY_LEFT_ALT])
+        if (ctx.isKeyDown(GLFW_KEY_LEFT_ALT))
             placeSphere(m_playerBlockRaycastHit.block_pos, m_bulkEditRadius, m_blockInHand);
         else {
             if (m_playerBlockRaycastHit.blocktype != BlockType::Air) {
@@ -588,7 +591,6 @@ void GameView::onMousePress(int x, int y, int button) {
             }
         }
     }
-    */
 }
 
 void GameView::onMouseDrag(int x, int y, int dx, int dy)
