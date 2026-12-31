@@ -127,7 +127,7 @@ constexpr int8_t infos[][26] = {
     },
 };
 
-static inline void makeFace(
+static inline void  makeFace(
     ChunkRawMesh& mesh,
     int32_t x, int32_t y, int32_t z,
     const ChunkExtra &chunkextra,
@@ -179,6 +179,12 @@ ChunkRawMesh computeVertexBuffer(const glm::ivec3& chunk_pos)
 
     const auto& block_textures_ids = BlockTextureManager::Get().m_blockTexturesIds;
 
+    // chunkPos stored at the start (header)
+    chunk_raw_mesh.vertices.resize(2);
+    chunk_raw_mesh.vertices_translucent.resize(2);
+    std::memcpy(&chunk_raw_mesh.vertices.at(0), &chunk_pos, sizeof(int32_t) * 3);
+    std::memcpy(&chunk_raw_mesh.vertices_translucent.at(0), &chunk_pos, sizeof(int32_t) * 3);
+
     for (int32_t z = 0 ; z < CHUNK_SIZE ; ++z) {
     for (int32_t y = 0 ; y < CHUNK_SIZE ; ++y) {
     for (int32_t x = 0 ; x < CHUNK_SIZE ; ++x) {
@@ -211,12 +217,12 @@ void ChunkMesh::updateVAO(
     BufferAllocator& buffer_allocator_vertices,
     const ChunkRawMesh& raw_mesh
 ){
-    if (raw_mesh.vertices.size() != 0) {
+    if (raw_mesh.vertices.size() > BASE_SIZE) {
         const int32_t vertices_size = raw_mesh.vertices.size() * sizeof(uint64_t);
         slot_vertices = buffer_allocator_vertices.allocate(vertices_size, raw_mesh.vertices.data());
     }
 
-    if (raw_mesh.vertices_translucent.size() != 0) {
+    if (raw_mesh.vertices_translucent.size() > BASE_SIZE) {
         const int32_t vertices_translucent_size = raw_mesh.vertices_translucent.size() * sizeof(uint64_t);
         slot_vertices_translucent = buffer_allocator_vertices.allocate(vertices_translucent_size, raw_mesh.vertices_translucent.data());
     }

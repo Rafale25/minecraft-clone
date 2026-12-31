@@ -1,7 +1,9 @@
+#include "GlobalState.hpp"
 #include "WorldRenderer.hpp"
 #include "Frustum.hpp"
 #include "GraphicsPipelineBuilder.hpp"
 #include "Logger.hpp"
+#include "PushConstants.hpp"
 #include "RenderPass.hpp"
 #include "TextureManager.hpp"
 #include "World.hpp"
@@ -9,9 +11,7 @@
 #include "camera/Camera.hpp"
 #include "AABB.hpp"
 #include "BlockTextureManager.hpp"
-// #include "DebugDraw.hpp"
-// #include "VAO.hpp"
-// #include "ChunkMesh.hpp"
+#include "DebugDraw.hpp"
 // #include "Profiler.hpp"
 #include "geometry/geometry.hpp"
 
@@ -28,14 +28,14 @@ inline double nsToS(int64_t ns) {
     return double(ns) / 1e9;
 }
 
-WorldRenderer::WorldRenderer(UniformBuffer& ubuffer): ubuffer(ubuffer)
-{
+WorldRenderer::WorldRenderer() {
     auto& ctx = Context::instance();
-    // m_chunkVao = createVAO(0, "i");
 
     onResize(ctx.width(), ctx.height());
 
-    m_drawCommandBuffer.create(sizeof(VkDrawIndexedIndirectCommand) * MAX_COMMANDS, VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT);
+    m_linearBufferAllocator.create(sizeof(VkDrawIndexedIndirectCommand) * MAX_COMMANDS, VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT);
+
+    // m_drawCommandBuffer.create(sizeof(VkDrawIndexedIndirectCommand) * MAX_COMMANDS, VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT);
     m_ssboChunkPositions.create(sizeof(float)*4 * MAX_COMMANDS, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
     m_ssboChunkElementBuffer.create(sizeof(uint32_t) * CHUNK_BLOCK_COUNT * 6 * 6, VK_BUFFER_USAGE_INDEX_BUFFER_BIT);
 
@@ -50,26 +50,26 @@ WorldRenderer::WorldRenderer(UniformBuffer& ubuffer): ubuffer(ubuffer)
         dst[i + 4] = i + 3;
         dst[i + 5] = i + 2;
     }
+    // Needed if memory is not coherent
+    // vmaFlushAllocation(ctx.getVmaAllocator(), m_ssboChunkElementBuffer.allocation, 0, sizeof(uint32_t) * CHUNK_BLOCK_COUNT * 6 * 6);
 
     BlockTextureManager::loadAllTextures();
 
     const auto& textureManager = TextureManager::instance();
 
-    m_descLayout
+    m_descLayoutCube
         .add({ .binding = 0, .count = 1, .type = VK_DESCRIPTOR_TYPE_SAMPLER })
-        .add({ .binding = 1, .count = static_cast<uint32_t>(textureManager.m_textures.size()), .type = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, .flags = VK_DESCRIPTOR_BINDING_VARIABLE_DESCRIPTOR_COUNT_BIT | VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT})
+        .add({ .binding = 1, .count = 1, .type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .flags = VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT})
+        .add({ .binding = 2, .count = static_cast<uint32_t>(textureManager.m_textures.size()), .type = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, .flags = VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT | VK_DESCRIPTOR_BINDING_VARIABLE_DESCRIPTOR_COUNT_BIT})
         .build();
 
-    m_descriptorSet.create(m_descLayout);
-
     m_sampler.create(VK_FILTER_NEAREST, VK_FILTER_NEAREST, VK_SAMPLER_MIPMAP_MODE_LINEAR);
-    m_descriptorSet.writeSampler(0, 0, m_sampler.handle);
-
+    m_descriptorSetCube.create(m_descLayoutCube);
+    m_descriptorSetCube.writeSampler(0, 0, m_sampler.handle);
+    m_descriptorSetCube.writeCombined(1, 0, m_shadowmap.m_depthTextureArray.imageView, m_shadowmap.m_depthTextureArray.sampler);
     for (const ManagedTexture& m : textureManager.m_textures) {
-        m_descriptorSet.writeTexture(1, m.index, m.texture.imageView);
+        m_descriptorSetCube.writeTexture(2, m.index, m.texture.imageView);
     }
-    // Needed if memory is not coherent
-    // vmaFlushAllocation(ctx.getVmaAllocator(), m_ssboChunkElementBuffer.allocation, 0, sizeof(uint32_t) * CHUNK_BLOCK_COUNT * 6 * 6);
 
     m_pipelineCube = GraphicsPipelineBuilder{}
         .setShaders("cube", RESSOURCE_PATH "shaders/cube.slang")
@@ -78,7 +78,7 @@ WorldRenderer::WorldRenderer(UniformBuffer& ubuffer): ubuffer(ubuffer)
         .addColorAttachmentFormat(m_textureWorldPosition.imageCI.format)
         .setDepthAttachmentFormat(ctx.getDepthImageFormat())
         .setTopology(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST)
-        .addDescriptorLayout(m_descriptorSet.getLayout())
+        .addDescriptorLayout(m_descriptorSetCube.getLayout())
         .setCullMode(VK_CULL_MODE_BACK_BIT)
         .build();
 
@@ -87,7 +87,6 @@ WorldRenderer::WorldRenderer(UniformBuffer& ubuffer): ubuffer(ubuffer)
     m_pipelineSkybox = GraphicsPipelineBuilder{}
         .setShaders("skybox", RESSOURCE_PATH "shaders/skybox.slang")
         .addColorAttachmentFormat(m_textureColor.imageCI.format)
-        // .addColorAttachmentFormat(m_textureNormals.imageCI.format)
         .addColorAttachmentFormat(m_textureWorldPosition.imageCI.format)
         .setDepthAttachmentFormat(ctx.getDepthImageFormat())
         .addVertexBinding(0, sizeof(float) * 3)
@@ -99,10 +98,33 @@ WorldRenderer::WorldRenderer(UniformBuffer& ubuffer): ubuffer(ubuffer)
         .setDepthWrite(VK_FALSE)
         .build();
 
+    m_pipelineShadowmap = GraphicsPipelineBuilder{}
+        .setShaders("shadowmapping", RESSOURCE_PATH "shaders/cube_depth_only.slang")
+        .setDepthAttachmentFormat(m_shadowmap.m_depthTextureArray.imageCI.format)
+        .addVertexBinding(0, sizeof(float) * 3)
+        .addVertexAttribute(0, 0, VK_FORMAT_R32G32B32_SFLOAT, 0)
+        .addDescriptorLayout(m_descriptorSetCube.getLayout())
+        .setTopology(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST)
+        .setPolygonMode(VK_POLYGON_MODE_FILL)
+        .setCullMode(VK_CULL_MODE_NONE)
+        .build();
 
-    // _shaders.at("cube").use();
-    // _shaders.at("cube").setInt("u_shadowmap", 0);
+    {
+        auto& shaderData = GlobalState::Get().shaderData;
 
+        shaderData.fogDensity = 0.0005f;
+        shaderData.ambient_occlusion_strength = 0.67f;
+        shaderData.exposure = 1.0;
+        shaderData.volumetricDensity = 0.004f;
+        shaderData.volumetricHGphaseFront = 0.65f;
+        shaderData.volumetricHGphaseBack = -0.35f;
+        shaderData.ambient_occlusion_enabled = 1;
+        shaderData.tonemapping_enabled = 1;
+        shaderData.cascadeCount = 4;
+        shaderData.shadows_enabled = 1;
+    }
+
+    // Note: For imgui with opengl
     // glGenTextures(m_uniformParameters.cascadeCount, m_textureView);
     // for (int i = 0 ; i < m_uniformParameters.cascadeCount ; ++i) {
     //     glTextureView(
@@ -119,8 +141,7 @@ WorldRenderer::~WorldRenderer() {
     m_pipelineCube.destroy();
 }
 
-void WorldRenderer::setDefaultRenderState()
-{
+void WorldRenderer::setDefaultRenderState() {
     // glEnable(GL_MULTISAMPLE); // enabled by default
 
     // glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
@@ -140,18 +161,82 @@ void WorldRenderer::setDefaultRenderState()
     // glDepthFunc(GL_GEQUAL);
 }
 
-void WorldRenderer::render(const Camera &camera)
-{
+void WorldRenderer::render(const Camera &camera) {
     const auto& ctx = Context::instance();
     const auto& cb = ctx.getCommandBuffer();
+    auto& globalState = GlobalState::Get();
 
     const glm::mat4 camera_projection = camera.getProjection();
     const glm::mat4 camera_view = camera.getView();
     const glm::mat4 view_projection = camera_projection * camera_view;
 
-    // if (!m_isShadowCameraFreezed) {
-    //     m_shadowCamera = dynamic_cast<const FPSCamera &>(camera);
-    // }
+    if (!m_isShadowCameraFreezed) {
+        m_shadowCamera = dynamic_cast<const FPSCamera &>(camera);
+    }
+
+    std::vector<VkDrawIndexedIndirectCommand> commands_opaque;
+    std::vector<VkDrawIndexedIndirectCommand> commands_translucent;
+
+    m_linearBufferAllocator.reset();
+
+    auto& shaderData = globalState.shaderData;
+
+    {
+        auto projection = camera.getProjection();
+        auto view = camera.getView();
+
+        shaderData.projection = projection;
+        shaderData.view = view;
+        shaderData.projection_view = projection * view;
+        shaderData.projection_view_noviewtranslate = projection * glm::mat4(glm::mat3(view));
+
+        shaderData.resolution = glm::vec2(ctx.width(), ctx.height());
+        shaderData.aspectRatio = (float)ctx.width() / ctx.height();
+
+        shaderData.viewPosition = glm::vec4(camera.getPosition(), 0);
+        shaderData.viewDirection = glm::vec4(camera.forward(), 0);
+        shaderData.FOV = glm::radians(camera.fov);
+
+        shaderData.resolution = glm::vec2(ctx.m_framebufferWidth, ctx.m_framebufferHeight);
+        shaderData.aspectRatio = (float)ctx.m_framebufferWidth / (float)ctx.m_framebufferHeight;
+        shaderData.chunkSize = CHUNK_SIZE;
+
+        const auto sunDirection = getSunDirection();
+        const auto sunQuat = getSunQuaternionRotation();
+        const float sun_dot_angle = glm::dot(sunDirection, {0.0f, 1.0f, 0.0f});
+
+        shaderData.sunDotAngle = sun_dot_angle;
+        shaderData.sunDirection = glm::vec4(sunDirection, 0);
+        shaderData.sunQuaternionRotation = glm::vec4(sunQuat.x, sunQuat.y, sunQuat.z, sunQuat.w);
+        // shaderData.lightSpaceMatrix = m_shadowmap.m_lightSpaceMatrix;
+        shaderData.shadow_bias = m_shadowmap.m_shadowBias;
+        shaderData.cascadePlaneDistances = *(glm::vec4*)m_shadowmap.shadowCascadeLevels.data();
+
+        shaderData.blocks_faces = m_bufferAllocatorVertices.m_buffer.deviceAddress;
+        shaderData.chunk_positions = m_ssboChunkPositions.deviceAddress;
+
+        m_shadowmap.setSunDir(getSunDirection());
+        const auto lightSpaceMatrices = m_shadowmap.getLightSpaceMatrices(m_shadowCamera);
+        std::memcpy(shaderData.lightSpaceMatrices, lightSpaceMatrices.data(), sizeof(shaderData.lightSpaceMatrices));
+
+        // Upload to GPU //
+        globalState.uniformBuffer.upload(&globalState.shaderData, sizeof(uniformsParameters));
+    }
+
+    auto passCube = RenderPass()
+        .defaultViewportScissor()
+        .color(
+            m_textureColor,
+            { .loadOp = VK_ATTACHMENT_LOAD_OP_LOAD, })
+        .color(
+            m_textureNormals,
+            { .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR })
+        .color(
+            m_textureWorldPosition,
+            { .loadOp = VK_ATTACHMENT_LOAD_OP_LOAD })
+        .depth(
+            ctx.getDepthTexture(),
+            { .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR });
 
     auto passCubemap = RenderPass()
         .defaultViewportScissor()
@@ -164,101 +249,53 @@ void WorldRenderer::render(const Camera &camera)
         .depth(
             ctx.getDepthTexture(),
             { .loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE,
-              .storeOp = VK_ATTACHMENT_STORE_OP_NONE
+            .storeOp = VK_ATTACHMENT_STORE_OP_NONE
             });
 
-    passCubemap.execute([&]() {
-        VkDeviceSize _vOffset{ 0 };
+    if (shaderData.shadows_enabled)
+    { // SHADOWMAP //
+        // glClearDepth(1.0f);
+        // glClipControl(GL_LOWER_LEFT, GL_NEGATIVE_ONE_TO_ONE );
+        // glDepthFunc(GL_LESS);
 
-        {
-            // Cubemap
-            vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipelineSkybox.pipeline);
+        for (int i = 0 ; i < 4 ; ++i) {
+            // m_shadowmap.begin(lightSpaceMatrices[i], m_shadowCamera.getView(), _shaders.at("cube_depth_only"), i);
 
-            vkCmdBindVertexBuffers(cb, 0, 1, &m_cubemapBufferVertex.buffer, &_vOffset);
-            ubuffer.pushConstant(m_pipelineSkybox.layout, VkShaderStageFlagBits(VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT));
+            // if (m_debugDrawShadowmapFrustums) {
+            //     constexpr glm::vec3 debug_colors[4] = {{1,0,0}, {0,1,0}, {0,0,1}, {1,0,1}};
+            //     DebugDraw::instance().drawFrustum(lightSpaceMatrices[i], debug_colors[i]);
+            // }
 
-            const VkDeviceSize vertexCount{6*6};
-            vkCmdDraw(cb, vertexCount, 1, 0, 0);
+            {
+                // ScopedTask(std::string("shadowmap: generateDrawCommands ") + std::to_string(i));
+                generateDrawCommands(commands_opaque, commands_translucent, shaderData.lightSpaceMatrices[i], false);
+            }
+
+            // glDisable(GL_CULL_FACE);
+            {
+                auto barrier = defaultDepthBarrier;
+                barrier.subresourceRange = { VK_IMAGE_ASPECT_DEPTH_BIT, 0, 1, (uint32_t)i, 1 };
+
+                auto passCubeShadowmap = RenderPass()
+                    .setExtents(m_shadowmap.getShadowmapSize(), m_shadowmap.getShadowmapSize())
+                    .defaultViewportScissor()
+                    .depth(
+                        m_shadowmap.m_depthTextureArray.image,
+                        m_shadowmap.m_layerViews[i],
+                        { .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR }, barrier
+                    );
+
+                // ScopedTaskGPU(std::string("shadowmap: render ") + std::to_string(i));
+                renderTerrain(passCubeShadowmap, m_pipelineShadowmap, commands_opaque, commands_translucent, false, i);
+            }
+            // glEnable(GL_CULL_FACE);
+
+            commands_opaque.clear();
+            commands_translucent.clear();
+
+            m_shadowmap.end();
         }
-    });
-
-    std::vector<VkDrawIndexedIndirectCommand> commands_opaque;
-    std::vector<VkDrawIndexedIndirectCommand> commands_translucent;
-    std::vector<glm::vec4> chunk_positions_opaque;
-    std::vector<glm::vec4> chunk_positions_translucent;
-
-    // const glm::vec3 sunDirection = getSunDirection();
-    // const glm::quat sunQuat = getSunQuaternionRotation();
-    // const float sun_dot_angle = glm::dot(glm::normalize(sunDirection), {0.0f, 1.0f, 0.0f});
-
-    // m_uniformParameters.projection = camera_projection;
-    // m_uniformParameters.view = camera_view;
-    // m_uniformParameters.projection_view = view_projection;
-    // m_uniformParameters.projection_view_noviewtranslate = camera_projection * glm::mat4(glm::mat3(camera_view));
-    // m_uniformParameters.resolution = glm::vec2(m_framebufferWidth, m_framebufferHeight);
-    // m_uniformParameters.aspectRatio = m_framebufferWidth / m_framebufferHeight;
-    // m_uniformParameters.sunDotAngle = sun_dot_angle;
-    // m_uniformParameters.FOV = glm::radians(camera.fov);
-    // m_uniformParameters.sunDirection = glm::vec4(glm::normalize(sunDirection), 0);
-    // m_uniformParameters.sunQuaternionRotation = glm::vec4(sunQuat.x, sunQuat.y, sunQuat.z, sunQuat.w);
-    // m_uniformParameters.viewPosition = glm::vec4(camera.getPosition(), 0);
-    // m_uniformParameters.viewDirection = glm::vec4(camera.forward(), 0);
-    // m_uniformParameters.lightSpaceMatrix = m_shadowmap.m_lightSpaceMatrix;
-    // m_uniformParameters.shadow_bias = m_shadowmap.m_shadowBias;
-    // m_uniformParameters.time = (float)glfwGetTime();
-    // m_uniformParameters.cascadePlaneDistances = *(glm::vec4*)m_shadowmap.shadowCascadeLevels.data();
-
-    // glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 3, m_bufferUniformsSSBO);
-    // glNamedBufferSubData(m_bufferUniformsSSBO, 0, sizeof(uniformsParameters), &m_uniformParameters);
-
-    // setDefaultRenderState();
-
-    // if (m_uniformParameters.shadows_enabled)
-    // { // SHADOWMAP //
-    //     glClearDepth(1.0f);
-    //     glClipControl(GL_LOWER_LEFT, GL_NEGATIVE_ONE_TO_ONE );
-    //     glDepthFunc(GL_LESS);
-
-    //     m_shadowmap.setSunDir(sunDirection);
-
-    //     const auto lightSpaceMatrices = m_shadowmap.getLightSpaceMatrices(m_shadowCamera);
-
-    //     std::memcpy(m_uniformParameters.lightSpaceMatrices, lightSpaceMatrices.data(), sizeof(m_uniformParameters.lightSpaceMatrices));
-    //     glNamedBufferSubData(m_bufferUniformsSSBO, 0, sizeof(uniformsParameters), &m_uniformParameters);
-
-    //     for (int i = 0 ; i < 4 ; ++i) {
-    //         m_shadowmap.begin(lightSpaceMatrices[i], m_shadowCamera.getView(), _shaders.at("cube_depth_only"), i);
-
-    //         m_uniformParameters.lightSpaceMatrix = lightSpaceMatrices[i];
-    //         glNamedBufferSubData(m_bufferUniformsSSBO, 0, sizeof(uniformsParameters), &m_uniformParameters);
-
-    //         if (m_debugDrawShadowmapFrustums) {
-    //             constexpr glm::vec3 debug_colors[4] = {{1,0,0}, {0,1,0}, {0,0,1}, {1,0,1}};
-    //             DebugDraw::instance().drawFrustum(lightSpaceMatrices[i], debug_colors[i]);
-    //         }
-
-    //         {
-    //             ScopedTask(std::string("shadowmap: generateDrawCommands ") + std::to_string(i));
-    //             generateDrawCommands(commands_opaque, commands_translucent, chunk_positions_opaque, chunk_positions_translucent, lightSpaceMatrices[i], true);
-    //         }
-    //         glDisable(GL_CULL_FACE);
-    //         {
-    //             ScopedTaskGPU(std::string("shadowmap: render ") + std::to_string(i));
-    //             renderTerrain(commands_opaque, commands_translucent, chunk_positions_opaque, chunk_positions_translucent, false);
-    //         }
-    //         glEnable(GL_CULL_FACE);
-
-    //         commands_opaque.clear();
-    //         commands_translucent.clear();
-    //         chunk_positions_opaque.clear();
-    //         chunk_positions_translucent.clear();
-
-    //         m_shadowmap.end();
-    //     }
-
-    //     m_uniformParameters.lightSpaceMatrix = lightSpaceMatrices[0];
-    //     glNamedBufferSubData(m_bufferUniformsSSBO, 0, sizeof(uniformsParameters), &m_uniformParameters);
-    // }
+    }
 
     // m_framebuffer.bind();
     // uint32_t attachments[3] = { GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1, GL_COLOR_ATTACHMENT2 };
@@ -279,27 +316,36 @@ void WorldRenderer::render(const Camera &camera)
 
     // glBindTextureUnit(0, m_shadowmap.m_depthTextureArray);
 
+    { // skybox (render before terrain for transparent geometry)
+
+        // ScopedTaskGPU("skybox: render");
+
+        passCubemap.execute([&]() {
+            VkDeviceSize _vOffset{ 0 };
+
+            {
+                // Cubemap
+                vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipelineSkybox.pipeline);
+
+                vkCmdBindVertexBuffers(cb, 0, 1, &m_cubemapBufferVertex.buffer, &_vOffset);
+                globalState.uniformBuffer.pushConstant(m_pipelineSkybox.layout, VkShaderStageFlagBits(VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT));
+
+                const VkDeviceSize vertexCount{6*6};
+                vkCmdDraw(cb, vertexCount, 1, 0, 0);
+            }
+        });
+    }
+
     // {
     //     ScopedTask("terrain: generateDrawCommands");
-        generateDrawCommands(commands_opaque, commands_translucent, chunk_positions_opaque, chunk_positions_translucent, view_projection, true);
-    // }
-
-    // { // skybox (render before terrain for transparent geometry)
-    //     ScopedTaskGPU("skybox: render");
-
-    //     glDisable(GL_CULL_FACE); // because cube mesh if facing outside
-    //     glDepthMask(GL_FALSE);
-    //     _shaders.at("skybox").use();
-    //     _skybox_cube.draw();
-    //     glEnable(GL_CULL_FACE);
-    //     glDepthMask(GL_TRUE);
+        generateDrawCommands(commands_opaque, commands_translucent, view_projection, true);
     // }
 
     // {
     //     _shaders.at("cube").use();
     //     // glDepthFunc(GL_EQUAL); // used for depth prepass
     //     ScopedTaskGPU("terrain: render");
-        renderTerrain(commands_opaque, commands_translucent, chunk_positions_opaque, chunk_positions_translucent);
+        renderTerrain(passCube, m_pipelineCube, commands_opaque, commands_translucent);
     //     // glDepthFunc(GL_LESS); // used for depth prepass
     // }
 
@@ -404,7 +450,6 @@ void WorldRenderer::onResize(int32_t width, int32_t height) {
     m_textureColor.destroy();
     m_textureColor.create(VK_FORMAT_R8G8B8A8_UNORM, width, height, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, VK_IMAGE_ASPECT_COLOR_BIT);
     // VK_FORMAT_R8G8B8A8_SRGB
-    // VK_FORMAT_R8G8B8A8_UNORM
 
     m_textureWorldPosition.destroy();
     m_textureWorldPosition.create(VK_FORMAT_R32G32B32A32_SFLOAT, width, height, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, VK_IMAGE_ASPECT_COLOR_BIT);
@@ -424,6 +469,26 @@ void WorldRenderer::onResize(int32_t width, int32_t height) {
     ImGui_ImplVulkan_RemoveTexture(m_textureVolumetricsDS);
     m_textureVolumetricsDS = ImGui_ImplVulkan_AddTexture(m_textureVolumetrics.imageView, VK_IMAGE_LAYOUT_GENERAL);
 
+    ImGui_ImplVulkan_RemoveTexture(m_textureColorDS);
+    m_textureColorDS = ImGui_ImplVulkan_AddTexture(m_textureColor.imageView, VK_IMAGE_LAYOUT_GENERAL);
+
+    // ImGui_ImplVulkan_RemoveTexture(m_textureShadowmapDS[0]);
+    // m_textureShadowmapDS[0] = ImGui_ImplVulkan_AddTexture(m_shadowmap.m_layerViews[0], VK_IMAGE_LAYOUT_GENERAL);
+    // ImGui_ImplVulkan_RemoveTexture(m_textureShadowmapDS[1]);
+    // m_textureShadowmapDS[1] = ImGui_ImplVulkan_AddTexture(m_shadowmap.m_layerViews[1], VK_IMAGE_LAYOUT_GENERAL);
+
+    // ImGui_ImplVulkan_RemoveTexture(m_textureShadowmapDS[2]);
+    // m_textureShadowmapDS[2] = ImGui_ImplVulkan_AddTexture(m_shadowmap.m_layerViews[2], VK_IMAGE_LAYOUT_GENERAL);
+
+    // ImGui_ImplVulkan_RemoveTexture(m_textureShadowmapDS[3]);
+    // m_textureShadowmapDS[3] = ImGui_ImplVulkan_AddTexture(m_shadowmap.m_layerViews[3], VK_IMAGE_LAYOUT_GENERAL);
+
+
+    // for (uint32_t i = 0 ; i < m_shadowmap.m_layerViews.size() - 1 ; ++i ) {
+    //     auto& ds = m_textureShadowmapDS[i];
+    //     ImGui_ImplVulkan_RemoveTexture(ds);
+    //     ds = ImGui_ImplVulkan_AddTexture(m_shadowmap.m_layerViews[i], VK_IMAGE_LAYOUT_GENERAL);
+    // }
 
     // m_textureDepth = Texture(width, height, GL_DEPTH_COMPONENT32F, GL_LINEAR, GL_LINEAR, GL_CLAMP_TO_BORDER); // floating point buffer needed for reversed depth
     // m_framebuffer.attachTexture(m_textureDepth._texture, GL_DEPTH_ATTACHMENT);
@@ -475,8 +540,6 @@ void WorldRenderer::allocateVAOforWaitingChunks() {
 void WorldRenderer::generateDrawCommands(
     std::vector<VkDrawIndexedIndirectCommand>& commands_opaque,
     std::vector<VkDrawIndexedIndirectCommand>& commands_translucent,
-    std::vector<glm::vec4>& chunk_positions_opaque,
-    std::vector<glm::vec4>& chunk_positions_translucent,
     const glm::mat4 &view_projection,
     bool use_frustum_culling
 ) {
@@ -494,9 +557,8 @@ void WorldRenderer::generateDrawCommands(
         }
 
         if (mesh.slot_vertices.start != -1) {
-            chunk_positions_opaque.push_back(glm::vec4(chunk_pos * CHUNK_SIZE, 1.0f));
             commands_opaque.push_back({
-                .indexCount    = (uint32_t)(mesh.slot_vertices.size / VERTEX_SIZE) * 6, // one face if 2 triangles, 6 vertices
+                .indexCount    = (uint32_t)(mesh.slot_vertices.size / VERTEX_SIZE - ChunkMesh::BASE_SIZE) * 6, // one face if 2 triangles, 6 vertices, -2 for header chunkpos
                 .instanceCount = 1u,
                 .firstIndex    = 0u,
                 .vertexOffset  = 0, // don't need it first vertex so set it at 0 to avoid crash/bug
@@ -504,80 +566,61 @@ void WorldRenderer::generateDrawCommands(
             });
         }
 
-        if (mesh.slot_vertices_translucent.start != -1) {
-            chunk_positions_translucent.push_back(glm::vec4(chunk_pos * CHUNK_SIZE, 1.0f));
-            commands_translucent.push_back({
-                (uint32_t)(mesh.slot_vertices_translucent.size / VERTEX_SIZE) * 6, // one face if 2 triangles, 6 vertices
-                1u,
-                0u,
-                0, // don't need it first vertex so set it at 0 to avoid crash/bug
-                (uint32_t)(mesh.slot_vertices_translucent.start / VERTEX_SIZE), // pass first vertex information by using this field that get sent to gl_BaseInstance
-            });
-        }
+        // if (mesh.slot_vertices_translucent.start != -1) {
+        //     commands_translucent.push_back({
+        //         (uint32_t)(mesh.slot_vertices_translucent.size / VERTEX_SIZE - ChunkMesh::BASE_SIZE) * 6, // one face if 2 triangles, 6 vertices
+        //         1u,
+        //         0u,
+        //         0, // don't need it first vertex so set it at 0 to avoid crash/bug
+        //         (uint32_t)(mesh.slot_vertices_translucent.start / VERTEX_SIZE), // pass first vertex information by using this field that get sent to gl_BaseInstance
+        //     });
+        // }
 
         ++m_chunksDrawn;
     }
 }
 
 void WorldRenderer::renderTerrain(
+    RenderPass& renderpass,
+    Pipeline& pipeline,
     const std::vector<VkDrawIndexedIndirectCommand>& commands_opaque,
     const std::vector<VkDrawIndexedIndirectCommand>& commands_translucent,
-    const std::vector<glm::vec4>& chunk_positions_opaque,
-    const std::vector<glm::vec4>& chunk_positions_translucent,
-    bool drawTranslucent
+    bool drawTranslucent,
+    int32_t cascade
 ) {
     auto& ctx = Context::instance();
+    auto& globalState = GlobalState::Get();
     auto cb = ctx.getCommandBuffer();
 
-    auto pass = RenderPass()
-        .defaultViewportScissor()
-        .color(
-            m_textureColor,
-            { .loadOp = VK_ATTACHMENT_LOAD_OP_LOAD, })
-        .color(
-            m_textureNormals,
-            { .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR })
-        .color(
-            m_textureWorldPosition,
-            { .loadOp = VK_ATTACHMENT_LOAD_OP_LOAD })
-        .depth(
-            ctx.getDepthTexture(),
-            { .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR });
+    // Wait for gpu to finish with previous frame becore overwriting data
+    // TODO: replace this with something more efficient
+    vkDeviceWaitIdle(ctx.getDevice());
 
-        // Wait for gpu to finish with previous frame becore overwriting data
-        // TODO: replace this with something more efficient
-        vkDeviceWaitIdle(ctx.getDevice());
+    auto slot = m_linearBufferAllocator.allocate(commands_opaque.data(), sizeof(commands_opaque[0]) * commands_opaque.size());
 
-        m_ssboChunkPositions.upload(chunk_positions_opaque.data(), sizeof(float) * 4 * chunk_positions_opaque.size());
-        m_drawCommandBuffer.upload(commands_opaque.data(), sizeof(commands_opaque[0]) * commands_opaque.size());
+    // m_drawCommandBuffer.upload(commands_opaque.data(), sizeof(commands_opaque[0]) * commands_opaque.size());
+    // auto cmds = m_transient.allocate<VkDrawIndexedIndirectCommand>(commands_opaque);
+    // cmds.buffer, cmds.offset,
 
-        pass.execute([&]() {
-            VkDeviceSize _vOffset{ 0 };
-            {
-                vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipelineCube.pipeline);
-                m_descriptorSet.bind(cb, m_pipelineCube.layout);
+    renderpass.execute([&]() {
+        VkDeviceSize _vOffset{ 0 };
+        {
+            vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline.pipeline);
+            m_descriptorSetCube.bind(cb, pipeline.layout);
 
-                vkCmdBindIndexBuffer(cb, m_ssboChunkElementBuffer.buffer, 0, VK_INDEX_TYPE_UINT32); // VK_INDEX_TYPE_UINT16
-                ubuffer.pushConstant(m_pipelineCube.layout, VkShaderStageFlagBits(VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT));
+            vkCmdBindIndexBuffer(cb, m_ssboChunkElementBuffer.buffer, 0, VK_INDEX_TYPE_UINT32);
 
-                vkCmdDrawIndexedIndirect(cb, m_drawCommandBuffer.buffer, 0, commands_opaque.size(), sizeof(VkDrawIndexedIndirectCommand));
-            }
-        });
+            auto address = globalState.uniformBuffer.getAddress();
 
-    // glBindVertexArray(m_chunkVao);
-    // glVertexArrayVertexBuffer(m_chunkVao, 0, m_bufferAllocatorVertices.getBufferObject(), 0, 1 * VERTEX_SIZE); // Not needed anymore but crashes without
-    // glVertexArrayElementBuffer(m_chunkVao, m_ssboChunkElementBuffer);
+            PushConstants(cb)
+                .add(&address, sizeof(VkDeviceAddress))
+                .add(&cascade, sizeof(uint32_t))
+                .push(pipeline.layout);
 
-    // glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, ssbo_texture_handles);
-    // glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, m_ssboChunkPositions);
-    // glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 2, m_bufferAllocatorVertices.getBufferObject());
-
-    // glBindBuffer(GL_DRAW_INDIRECT_BUFFER, m_drawCommandBuffer);
-
-    // // opaque
-    // glNamedBufferSubData(m_ssboChunkPositions, 0, sizeof(GLfloat) * 4 * chunk_positions_opaque.size(), (const void *)chunk_positions_opaque.data());
-    // glNamedBufferSubData(m_drawCommandBuffer, 0, sizeof(commands_opaque[0]) * commands_opaque.size(), (const void *)commands_opaque.data());
-    // glMultiDrawElementsIndirect(GL_TRIANGLES, GL_UNSIGNED_INT, (const void *)0, commands_opaque.size(), 0);
+            // vkCmdDrawIndexedIndirect(cb, m_drawCommandBuffer.buffer, 0, commands_opaque.size(), sizeof(VkDrawIndexedIndirectCommand));
+            vkCmdDrawIndexedIndirect(cb, slot.buffer, slot.offset, commands_opaque.size(), sizeof(VkDrawIndexedIndirectCommand));
+        }
+    });
 
     // // translucent //
     // if (!drawTranslucent) return;
@@ -607,13 +650,11 @@ void WorldRenderer::renderEntities(const Camera &camera, const ShaderProgram& pr
 
 glm::vec3 WorldRenderer::getSunDirection() const
 {
-    glm::vec3 v = glm::normalize(
+    return glm::normalize(
         glm::vec3(
             glm::yawPitchRoll(m_sunYaw, m_sunPitch, m_sunRotation) * glm::vec4{1.0f, 0.0f, 0.0f, 1.0f}
         )
     );
-
-    return v;
 }
 
 glm::quat WorldRenderer::getSunQuaternionRotation() const

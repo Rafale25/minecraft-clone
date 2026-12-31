@@ -1,6 +1,6 @@
 #pragma once
 
-// #include "Context.hpp"
+#include "GlobalState.hpp"
 #include "View.hpp"
 #include "CameraFps.hpp"
 #include "WorldRenderer.hpp"
@@ -8,11 +8,8 @@
 // #include "ScriptsManager.hpp"
 #include "ServerPacket.hpp"
 #include "TaskQueue.hpp"
-
 #include "Pipeline.hpp"
-#include "UniformBuffer.hpp"
 #include "DescriptorSet.hpp"
-#include "renderer/uniforms_struct.hpp"
 
 class GameView: public View {
 public:
@@ -45,17 +42,12 @@ public:
 
 private:
     // ScriptsManager m_scriptManager;
-
-    // Rendering
-    UniformBuffer m_uniformBuffer{};
-    uniformsParameters m_shaderData{};
-    Pipeline m_pipelineSkybox{};
-    Buffer m_cubemapBufferVertex{};
-    DescriptorSet m_descriptorSetCubemap{};
+    GlobalState m_globalState;
 
     FPSCamera m_camera{};
+
     // ---
-    WorldRenderer m_worldRenderer{m_uniformBuffer};
+    WorldRenderer m_worldRenderer{};
 
     float m_networkTimer = 1.0f;
 

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Framebuffer.hpp"
+// #include "Framebuffer.hpp"
 #include "Texture.hpp"
 #include <glm/detail/type_mat4x4.hpp>
 #include <array>
@@ -19,9 +19,10 @@ struct FrustumBounds {
 class Shadowmap
 {
 public:
-    Shadowmap(GLsizei shadowmap_size);
+    Shadowmap(int32_t shadowmap_size);
+    ~Shadowmap();
 
-    glm::mat4 begin(const glm::mat4& projection, const glm::mat4& view, const ShaderProgram &program, int32_t i);
+    glm::mat4 begin(const glm::mat4& projection, const glm::mat4& view, int32_t i);
     void end();
     void setSunDir(const glm::vec3& sunDir);
     int32_t getShadowmapSize() const { return _shadowmap_size; }
@@ -30,11 +31,8 @@ public:
     glm::mat4 getLightSpaceMatrix(const glm::mat4& lightViewProjectionMatrix);
     std::vector<glm::mat4> getLightSpaceMatrices(const Camera& camera);
 
-    GLsizei _shadowmap_size = 0;
-    Framebuffer _depthFBO{GL_NONE, GL_NONE};
+    int32_t _shadowmap_size = 0;
     glm::vec3 _sunDir{0.0f, 0.0f, 0.0f};
-private:
-    GLint _cached_viewport[4]{};
 
 public:
     static constexpr float camera_far_plane = 1000.0f;
@@ -47,7 +45,10 @@ public:
         // camera_far_plane / 1.0f
     };
 
-    GLuint m_depthTextureArray = 0;
+    Texture m_depthTextureArray{};
+    std::vector<VkImageView> m_layerViews;
+
+
     glm::mat4 m_lightSpaceMatrix;
     float m_shadowBias = 0.0005; // 0.0005 looks good for 4096
 };

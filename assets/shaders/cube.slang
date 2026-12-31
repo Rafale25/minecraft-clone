@@ -76,16 +76,17 @@ VSOutput main(VSInput input) {
     VSOutput output;
 
     uint64_t* blockFacesData = u.blocks_faces;
-    float4* chunkPositions = u.chunk_positions;
 
-    uint64_t data = blockFacesData[input.baseInstance + input.vertexID / 6];
+    int* header = ((int*)blockFacesData) + input.baseInstance * 2; // *2: one uint64 = two ints
+    float3 chunkPos = float3(header[0], header[1], header[2]) * u.chunkSize;
+    int headerOffset = 2;
+    uint64_t data = blockFacesData[input.baseInstance + headerOffset + input.vertexID / 6];
 
     int3 block_pos = int3(
         int((data >> 0)  & 63),
         int((data >> 6)  & 63),
         int((data >> 12) & 63)
     );
-
 
     int orientation = int((data >> 18) & 7);
     int texture_id  = int((data >> 21) & 511);
@@ -121,8 +122,7 @@ VSOutput main(VSInput input) {
 
     float ao_factor = float(ao[ao_index[vertex_index]]) / 3.0;
 
-    float3 worldPos = chunkPositions[input.drawID].xyz + block_pos + model_offset;
-
+    float3 worldPos = chunkPos + block_pos + model_offset;
     // worldPos.y *= -1.0;
 
     // output.FragPosLightSpace = uniforms.lightSpaceMatrix * float4(worldPos, 1.0);
@@ -139,8 +139,11 @@ VSOutput main(VSInput input) {
 
 // ---------
 
+#include "shadowmapping.slang"
+
 [[vk::binding(0, 0)]] SamplerState g_Sampler;
-[[vk::binding(1, 0)]] Texture2D<float4> g_Textures[];
+[[vk::binding(1, 0)]] Sampler2DArray g_shadowmap;
+[[vk::binding(2, 0)]] Texture2D<float4> g_Textures[];
 
 static const float3 orientation_normal_table[6] = {
     float3(0.0, 1.0, 0.0), // Top = 0
@@ -174,7 +177,7 @@ FragOutput main(VSOutput input, float4 fragCoord : SV_Position) {
     // float4 color = float4(0.2, 1.0, 0.0, 1.0);
     float4 color = g_Textures[NonUniformResourceIndex(texture_id)].Sample(g_Sampler, input.uv);
 
-    // color.rgb = toLinearSRGB(color.rgb); // pow(color.rgb, float3(2.2));
+    // color.rgb = toLinearSRGB(color.rgb);
 
     float3 normal = orientation_normal_table[orientation];
     float3 lightColor = float3(255.0, 244.0, 196.0) / 255.0;
@@ -192,11 +195,11 @@ FragOutput main(VSOutput input, float4 fragCoord : SV_Position) {
     }
 
     // calculate shadow
-    // float shadow = 0.0;
-    // if (uniforms.shadows_enabled == 1) {
-    //     shadow = ShadowCalculation(u_shadowmap, uniforms.view, fs_in.frag_pos, normal, normalize(uniforms.sunDirection.xyz), uniforms.shadow_bias, uniforms.cascadeCount);
-    //     // shadow = float(isInShadow(u_shadowmap, uniforms.view, fs_in.frag_pos)); // non-pcf simple hard shadows
-    // }
+    float shadow = 0.0;
+    if (u.shadows_enabled == 1) {
+        shadow = ShadowCalculation(g_shadowmap, u.view, input.fragPos, normal, normalize(u.sunDirection.xyz), u.shadow_bias, u.cascadeCount);
+        // shadow = float(isInShadow(u_shadowmap, uniforms.view, fs_in.frag_pos)); // non-pcf simple hard shadows
+    }
 
     // if cube face is not facing light, then it's in its own shadow
     // if (dot(normal, uniforms.sunDirection.xyz) < 0.0
@@ -205,12 +208,12 @@ FragOutput main(VSOutput input, float4 fragCoord : SV_Position) {
 
 
     if (isEmissive == 1) {
-        // shadow = 0.0;
+        shadow = 0.0;
         diffuse = lightColor;
     }
 
-    float3 lighting = (ambient + diffuse) * color.rgb;
-    // float3 lighting = (ambient + (1.0 - shadow) * diffuse) * color.rgb;
+    // float3 lighting = (ambient + diffuse) * color.rgb;
+    float3 lighting = (ambient + (1.0 - shadow) * diffuse) * color.rgb;
 
 
     if (u.ambient_occlusion_enabled == 1) {

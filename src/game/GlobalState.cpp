@@ -1,4 +1,4 @@
-#include "GameState.hpp"
+#include "GlobalState.hpp"
 
 static _GameState global_gamestate;
 

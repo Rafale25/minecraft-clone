@@ -1,5 +1,5 @@
 #include "Client.hpp"
-#include "GameState.hpp"
+#include "GlobalState.hpp"
 #include "ByteBuffer.hpp"
 #include "Logger.hpp"
 #include <cstring>

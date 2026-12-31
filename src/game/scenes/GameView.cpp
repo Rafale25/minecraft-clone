@@ -1,5 +1,5 @@
 #include "GameView.hpp"
-#include "GameState.hpp"
+#include "GlobalState.hpp"
 #include "GraphicsPipelineBuilder.hpp"
 #include "Logger.hpp"
 #include "World.hpp"
@@ -18,20 +18,20 @@
 
 #include <glm/ext/vector_int3.hpp>
 #include <glm/common.hpp>
+
 inline bool isInManhattanDistance(const glm::ivec3& a, const glm::ivec3& b, int32_t distance) {
     const glm::ivec3 v = glm::abs(a - b);
     return v.x <= distance && v.y <= distance && v.z <= distance;
 }
 
-
 GameView::GameView(): View()
 {
     const Context& ctx = Context::instance();
+    auto& globalState = GlobalState::Get();
     // glfwSetInputMode(ctx.window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
 
     if (global_argc > 3) {
         GameState::setRenderDistance(std::atoi(global_argv[3]));
-        // GameState::setRenderDistance(16);
     }
 
     auto& client = Client::instance();
@@ -52,22 +52,7 @@ GameView::GameView(): View()
         .isScreenYInverted = false
     }};
 
-    m_uniformBuffer.create(sizeof(uniformsParameters));
-
-    Geometry::cube(m_cubemapBufferVertex, glm::vec3(100.0f), glm::vec3(0.0f));
-
-    m_pipelineSkybox = GraphicsPipelineBuilder{}
-        .setShaders("skybox", RESSOURCE_PATH "shaders/skybox.slang")
-        .addColorAttachmentFormat(Context::SWAPCHAIN_IMAGE_FORMAT)
-        .setDepthAttachmentFormat(ctx.getDepthImageFormat())
-        .addVertexBinding(0, sizeof(float) * 3)
-        .addVertexAttribute(0, 0, VK_FORMAT_R32G32B32_SFLOAT, 0)
-        .setTopology(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST)
-        .setPolygonMode(VK_POLYGON_MODE_FILL)
-        .setCullMode(VK_CULL_MODE_NONE)
-        .setDepthTest(VK_FALSE)
-        .setDepthWrite(VK_FALSE)
-        .build();
+    globalState.uniformBuffer.create(sizeof(uniformsParameters));
 
     client.setCallbackAddEntity([&](auto packet) {
         m_taskQueue.push_safe([=]() {
@@ -121,7 +106,6 @@ GameView::GameView(): View()
 }
 
 GameView::~GameView() {
-    m_pipelineSkybox.destroy();
 }
 
 
@@ -145,27 +129,8 @@ void GameView::onUpdate(double time_since_start, float dt)
     if (!ctx.isCursorEnabled() && !ImGui::GetIO().WantCaptureKeyboard)
         m_camera.move(delta);
 
-    m_shaderData.projection = m_camera.getProjection();
-    m_shaderData.view = m_camera.getView();
-    m_shaderData.projection_view = m_camera.getProjection() * m_camera.getView();
-    m_shaderData.projection_view_noviewtranslate = m_camera.getProjection() * glm::mat4(glm::mat3(m_camera.getView()));
-
-    m_shaderData.viewPosition = glm::vec4(m_camera.getPosition(), 0);
-    m_shaderData.viewDirection = glm::vec4(m_camera.forward(), 0);
-    m_shaderData.time = time_since_start;
-    m_shaderData.FOV = glm::radians(m_camera.fov);
-
-    m_shaderData.resolution = glm::vec2(ctx.m_framebufferWidth, ctx.m_framebufferHeight);
-    m_shaderData.aspectRatio = (float)ctx.m_framebufferWidth / (float)ctx.m_framebufferHeight;
-
-    const glm::vec3 sunDirection = glm::normalize(glm::vec3(0.4, 1.0, 0.2));
-    const float sun_dot_angle = glm::dot(glm::normalize(sunDirection), {0.0f, 1.0f, 0.0f});
-
-    m_shaderData.sunDotAngle = sun_dot_angle;
-    m_shaderData.sunDirection = glm::vec4(glm::normalize(sunDirection), 0);
-
-    m_shaderData.blocks_faces = m_worldRenderer.m_bufferAllocatorVertices.m_buffer.deviceAddress;
-    m_shaderData.chunk_positions = m_worldRenderer.m_ssboChunkPositions.deviceAddress;
+    auto& shaderData = GlobalState::Get().shaderData;
+    shaderData.time = time_since_start;
 
 
     // legit::Profiler::setEnable(m_showProfilerGui);
@@ -469,17 +434,16 @@ void GameView::networkUpdate()
 
 void GameView::onDraw(double time_since_start, float dt)
 {
-    VkCommandBuffer cb = Context::instance().getCommandBuffer();
-    Context& ctx = Context::instance();
-
-    m_uniformBuffer.upload(&m_shaderData, sizeof(uniformsParameters));
+    auto& ctx = Context::instance();
+    auto cb = ctx.getCommandBuffer();
+    auto& globalState = GlobalState::Get();
 
     {
         // ScopedTask("world_renderer.render");
         m_worldRenderer.render(m_camera);
     }
 
-    DebugDraw::instance().drawAndFlush(cb, m_shaderData.projection_view, m_worldRenderer.m_textureColor.image, m_worldRenderer.m_textureColor.imageView);
+    DebugDraw::instance().drawAndFlush(cb, globalState.shaderData.projection_view, m_worldRenderer.m_textureColor.image, m_worldRenderer.m_textureColor.imageView);
 
 
     if (m_showDebugGui) {

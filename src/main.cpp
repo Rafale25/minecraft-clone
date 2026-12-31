@@ -44,8 +44,6 @@ int main(int argc, char** argv)
     ctx.init();
 
     {
-        // GameView game;
-
         GameView appView;
         ctx.viewPush(appView);
         ctx.run();
@@ -54,13 +52,4 @@ int main(int argc, char** argv)
     ctx.shutdown();
 
     logD("Main end");
-
-    // Context ctx(SCR_WIDTH, SCR_HEIGHT, TITLE, 0, 4);
-    // GameView view(ctx);
-
-    // ctx.setVsync(VSYNC);
-    // ctx.showView(view);
-    // ctx.run();
-
-    return 0;
 }

@@ -2,6 +2,7 @@
 
 #include <glm/detail/type_mat4x4.hpp>
 #include <glm/detail/type_vec2.hpp>
+#include <vulkan/vulkan_core.h>
 
 #define MAT4 glm::mat4
 #define VEC4 glm::vec4

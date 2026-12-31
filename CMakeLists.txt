@@ -15,7 +15,7 @@ set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 set(SRC_CPP
     ./src/main.cpp
 
-    ./src/game/GameState.cpp
+    ./src/game/GlobalState.cpp
     ./src/game/enums.cpp
     ./src/game/Entity.cpp
     ./src/game/Blueprint.cpp
@@ -28,6 +28,7 @@ set(SRC_CPP
     ./src/game/renderer/ChunkMesh.cpp
     ./src/game/renderer/WorldRenderer.cpp
     ./src/game/renderer/WorldRendererGui.cpp
+    ./src/game/renderer/Shadowmap.cpp
 
 
     ./src/game/world/World.cpp

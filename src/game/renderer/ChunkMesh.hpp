@@ -10,6 +10,8 @@ struct ChunkRawMesh {
 };
 
 struct ChunkMesh {
+    static constexpr int32_t BASE_SIZE = 2; // header
+
     BufferSlot slot_vertices = invalid_buffer_slot;
     BufferSlot slot_vertices_translucent = invalid_buffer_slot;
 

@@ -2,7 +2,7 @@ MAT4 projection                             INIT(1.0f);
 MAT4 view                                   INIT(1.0f);
 MAT4 projection_view                        INIT(1.0f);
 MAT4 projection_view_noviewtranslate        INIT(1.0f);
-MAT4 lightSpaceMatrix                       INIT(1.0f);
+// MAT4 lightSpaceMatrix                       INIT(1.0f); // NEDD TO BE REMOVED AS IT'S PER DRAW DATA AND NOT PER FRAME
 MAT4 lightSpaceMatrices[4]                  INIT({});   // cascaded shadowmapping
 VEC4 sunDirection                           INIT(0.0f);
 VEC4 sunQuaternionRotation                  INIT(0.0f);
@@ -11,6 +11,7 @@ VEC4 viewDirection                          INIT(0.0f);
 VEC4 cascadePlaneDistances                  INIT(0.0f);
 VEC2 resolution                             INIT(0.0f);
 // VEC2 resolutionInverse;
+int chunkSize                               INIT(0);
 float aspectRatio                           INIT(0.0f);
 float sunDotAngle                           INIT(0.0f);
 float FOV                                   INIT(0.0f);

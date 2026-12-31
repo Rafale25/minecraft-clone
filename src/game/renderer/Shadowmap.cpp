@@ -1,62 +1,88 @@
 #include "Shadowmap.hpp"
 #include "BoundingSphere.hpp"
-#include "ShaderProgram.hpp"
+#include "Context.hpp"
 #include "Frustum.hpp"
 #include "Camera.hpp"
-#include "VAO.hpp"
+// #include "Logger.hpp"
 #include <glm/gtc/matrix_transform.hpp>
 
-#include "Logger.hpp"
-
-static const float borderColor[4] = {1.0f, 1.0f, 1.0f, 1.0f};
-
-Shadowmap::Shadowmap(GLsizei shadowmap_size):
+Shadowmap::Shadowmap(int32_t shadowmap_size):
     _shadowmap_size(shadowmap_size)
 {
-    glCreateTextures(GL_TEXTURE_2D_ARRAY, 1, &m_depthTextureArray);
+    const uint32_t layerCount = shadowCascadeLevels.size() + 1;
+    m_layerViews.resize(layerCount);
 
-    glTextureParameteri(m_depthTextureArray, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTextureParameteri(m_depthTextureArray, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    glTextureParameteri(m_depthTextureArray, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
-    glTextureParameteri(m_depthTextureArray, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
+    m_depthTextureArray.create(
+        VK_FORMAT_D32_SFLOAT,
+        shadowmap_size, shadowmap_size,
+        VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, // VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT
+        VK_IMAGE_ASPECT_DEPTH_BIT,
+        layerCount, // 4,
+        VK_IMAGE_VIEW_TYPE_2D_ARRAY);
 
-    glTextureStorage3D(m_depthTextureArray, 1, GL_DEPTH_COMPONENT32F, shadowmap_size, shadowmap_size, shadowCascadeLevels.size() + 1);
+    m_depthTextureArray.createSampler();
 
-    constexpr float bordercolor[] = { 1.0f, 1.0f, 1.0f, 1.0f };
-    glTextureParameterfv(m_depthTextureArray, GL_TEXTURE_BORDER_COLOR, borderColor);
+    for (uint32_t i = 0; i < layerCount; ++i) {
+        VkImageViewCreateInfo ci{
+            .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
+            .image = m_depthTextureArray.image,
+            .viewType = VK_IMAGE_VIEW_TYPE_2D,          // single layer, not 2D_ARRAY
+            .format = VK_FORMAT_D32_SFLOAT,
+            .subresourceRange{
+                .aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT,
+                .baseMipLevel = 0, .levelCount = 1,
+                .baseArrayLayer = i, .layerCount = 1 }
+        };
+        vkCreateImageView(Context::instance().getDevice(), &ci, nullptr, &m_layerViews[i]);
+    }
+    // glCreateTextures(GL_TEXTURE_2D_ARRAY, 1, &m_depthTextureArray);
+
+    // glTextureParameteri(m_depthTextureArray, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    // glTextureParameteri(m_depthTextureArray, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    // glTextureParameteri(m_depthTextureArray, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
+    // glTextureParameteri(m_depthTextureArray, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
+
+    // glTextureStorage3D(m_depthTextureArray, 1, GL_DEPTH_COMPONENT32F, shadowmap_size, shadowmap_size, shadowCascadeLevels.size() + 1);
+
+    // constexpr float bordercolor[] = { 1.0f, 1.0f, 1.0f, 1.0f };
+    // glTextureParameterfv(m_depthTextureArray, GL_TEXTURE_BORDER_COLOR, borderColor);
 }
 
-glm::mat4 Shadowmap::begin(const glm::mat4& projection, const glm::mat4& view, const ShaderProgram &program, int32_t layer)
+Shadowmap::~Shadowmap() {
+    const uint32_t layerCount = shadowCascadeLevels.size() + 1;
+    for (uint32_t i = 0; i < layerCount; ++i) {
+        vkDestroyImageView(Context::instance().getDevice(), m_layerViews[i], nullptr);
+    };
+}
+
+glm::mat4 Shadowmap::begin(const glm::mat4& projection, const glm::mat4& view, int32_t layer)
 {
     // auto corners = extractFrustumCornersWorldSpace(projection * view);
-    // glm::mat4 lightViewMatrix = getLighViewMatrix(corners, _sunDir);
+    // glm::mat4 lightViewMatrix = getLightViewMatrix(corners, _sunDir);
     // FrustumBounds bounds = computeFrustumBounds(lightViewMatrix, corners);
     // glm::mat4 lightProjectionMatrix = getLightProjectionMatrix(bounds);
     // _lightSpaceMatrix = lightProjectionMatrix * lightViewMatrix;
-
     // _lightSpaceMatrix = getLightSpaceMatrix(projection );
 
-    glNamedFramebufferTextureLayer(_depthFBO.m_framebuffer, GL_DEPTH_ATTACHMENT, m_depthTextureArray, 0, layer);
+    // glNamedFramebufferTextureLayer(_depthFBO.m_framebuffer, GL_DEPTH_ATTACHMENT, m_depthTextureArray, 0, layer);
 
-    program.use();
+    // program.use();
 
-    glGetIntegerv(GL_VIEWPORT, _cached_viewport);
+    // glGetIntegerv(GL_VIEWPORT, _cached_viewport);
 
-    glViewport(0, 0, _shadowmap_size, _shadowmap_size);
-    _depthFBO.bind();
-    glClear(GL_DEPTH_BUFFER_BIT);
+    // glViewport(0, 0, _shadowmap_size, _shadowmap_size);
+    // _depthFBO.bind();
+    // glClear(GL_DEPTH_BUFFER_BIT);
 
     return m_lightSpaceMatrix;
 }
 
-void Shadowmap::end()
-{
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    glViewport(_cached_viewport[0], _cached_viewport[1], _cached_viewport[2], _cached_viewport[3]);
+void Shadowmap::end() {
+    // glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    // glViewport(_cached_viewport[0], _cached_viewport[1], _cached_viewport[2], _cached_viewport[3]);
 }
 
-void Shadowmap::setSunDir(const glm::vec3& sunDir)
-{
+void Shadowmap::setSunDir(const glm::vec3& sunDir) {
     _sunDir = sunDir;
 }
 

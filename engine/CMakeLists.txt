@@ -23,6 +23,8 @@ set(SRC_CPP
     ./ThreadPool.cpp
     ./TextureManager.cpp
 
+    ./bounds/BoundingSphere.cpp
+
     ./utils/mem_info.c
 )
 
