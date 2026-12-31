@@ -35,7 +35,6 @@ WorldRenderer::WorldRenderer() {
 
     m_linearBufferAllocator.create(sizeof(VkDrawIndexedIndirectCommand) * MAX_COMMANDS, VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT);
 
-    // m_drawCommandBuffer.create(sizeof(VkDrawIndexedIndirectCommand) * MAX_COMMANDS, VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT);
     m_ssboChunkPositions.create(sizeof(float)*4 * MAX_COMMANDS, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
     m_ssboChunkElementBuffer.create(sizeof(uint32_t) * CHUNK_BLOCK_COUNT * 6 * 6, VK_BUFFER_USAGE_INDEX_BUFFER_BIT);
 
@@ -143,17 +142,6 @@ WorldRenderer::~WorldRenderer() {
 
 void WorldRenderer::setDefaultRenderState() {
     // glEnable(GL_MULTISAMPLE); // enabled by default
-
-    // glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
-
-    // glEnable(GL_DEPTH_TEST);
-    // // glDepthFunc(GL_LESS);
-
-    // glEnable(GL_CULL_FACE);
-    // glCullFace(GL_BACK);
-    // glFrontFace(GL_CCW);
-
-    // // glEnable(GL_FRAMEBUFFER_SRGB);
 
     // /* reversed-Z */
     // glClearDepth(0.0f);
@@ -598,10 +586,6 @@ void WorldRenderer::renderTerrain(
 
     auto slot = m_linearBufferAllocator.allocate(commands_opaque.data(), sizeof(commands_opaque[0]) * commands_opaque.size());
 
-    // m_drawCommandBuffer.upload(commands_opaque.data(), sizeof(commands_opaque[0]) * commands_opaque.size());
-    // auto cmds = m_transient.allocate<VkDrawIndexedIndirectCommand>(commands_opaque);
-    // cmds.buffer, cmds.offset,
-
     renderpass.execute([&]() {
         VkDeviceSize _vOffset{ 0 };
         {
@@ -617,15 +601,12 @@ void WorldRenderer::renderTerrain(
                 .add(&cascade, sizeof(uint32_t))
                 .push(pipeline.layout);
 
-            // vkCmdDrawIndexedIndirect(cb, m_drawCommandBuffer.buffer, 0, commands_opaque.size(), sizeof(VkDrawIndexedIndirectCommand));
             vkCmdDrawIndexedIndirect(cb, slot.buffer, slot.offset, commands_opaque.size(), sizeof(VkDrawIndexedIndirectCommand));
         }
     });
 
     // // translucent //
     // if (!drawTranslucent) return;
-    // glNamedBufferSubData(m_ssboChunkPositions, 0, sizeof(GLfloat) * 4 * chunk_positions_translucent.size(), (const void *)chunk_positions_translucent.data());
-    // glNamedBufferSubData(m_drawCommandBuffer, 0, sizeof(commands_translucent[0]) * commands_translucent.size(), (const void *)commands_translucent.data());
 
     // glEnable(GL_BLEND);
     // // glDisable(GL_DEPTH_TEST);
