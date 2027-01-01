@@ -528,6 +528,9 @@ void WorldRenderer::processChunksToMesh()
 }
 
 void WorldRenderer::allocateVAOforWaitingChunks() {
+    // TODO: instead of that, put the slots to deallocate in a queue for later frame
+    vkDeviceWaitIdle(Context::instance().getDevice());
+
     const std::lock_guard<std::mutex> lock(m_chunksWaitingBufferslot_mutex);
 
     for (const auto& [chunk_pos, chunk_raw_mesh]: m_chunksWaitingBufferslot) {
