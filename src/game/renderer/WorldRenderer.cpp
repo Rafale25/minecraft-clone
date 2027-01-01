@@ -241,7 +241,6 @@ void WorldRenderer::render(const Camera &camera) {
                 generateDrawCommands(commands_opaque, commands_translucent, shaderData.lightSpaceMatrices[i], false);
             }
 
-            // glDisable(GL_CULL_FACE);
             {
                 auto barrier = defaultDepthBarrier;
                 barrier.subresourceRange = { VK_IMAGE_ASPECT_DEPTH_BIT, 0, 1, (uint32_t)i, 1 };
@@ -258,7 +257,6 @@ void WorldRenderer::render(const Camera &camera) {
                 // ScopedTaskGPU(std::string("shadowmap: render ") + std::to_string(i));
                 renderTerrain(passCubeShadowmap, m_pipelineShadowmap, commands_opaque, commands_translucent, false, i);
             }
-            // glEnable(GL_CULL_FACE);
 
             commands_opaque.clear();
             commands_translucent.clear();
@@ -284,8 +282,6 @@ void WorldRenderer::render(const Camera &camera) {
     // // cube_shader_depth_only.setMat4("u_lightSpaceMatrix", view_projection);
     // renderTerrain();
 
-    // glBindTextureUnit(0, m_shadowmap.m_depthTextureArray);
-
     { // skybox (render before terrain for transparent geometry)
 
         // ScopedTaskGPU("skybox: render");
@@ -306,25 +302,22 @@ void WorldRenderer::render(const Camera &camera) {
         });
     }
 
-    // {
+    {
     //     ScopedTask("terrain: generateDrawCommands");
         generateDrawCommands(commands_opaque, commands_translucent, view_projection, true);
-    // }
+    }
 
-    // {
-    //     _shaders.at("cube").use();
-    //     // glDepthFunc(GL_EQUAL); // used for depth prepass
-    //     ScopedTaskGPU("terrain: render");
+    {
+        // glDepthFunc(GL_EQUAL); // used for depth prepass
+        // ScopedTaskGPU("terrain: render");
         renderTerrain(passCube, m_pipelineCube, commands_opaque, commands_translucent);
-    //     // glDepthFunc(GL_LESS); // used for depth prepass
-    // }
+        // glDepthFunc(GL_LESS); // used for depth prepass
+    }
 
     {
         // ScopedTaskGPU("entities");
         renderEntities();
     }
-
-    // DebugDraw::instance().drawAndFlush(Context::instance().getCommandBuffer(), view_projection);
 
     // // Raymarch volumetric lighting at low res
     // {
@@ -446,13 +439,10 @@ void WorldRenderer::onResize(int32_t width, int32_t height) {
     // m_textureShadowmapDS[0] = ImGui_ImplVulkan_AddTexture(m_shadowmap.m_layerViews[0], VK_IMAGE_LAYOUT_GENERAL);
     // ImGui_ImplVulkan_RemoveTexture(m_textureShadowmapDS[1]);
     // m_textureShadowmapDS[1] = ImGui_ImplVulkan_AddTexture(m_shadowmap.m_layerViews[1], VK_IMAGE_LAYOUT_GENERAL);
-
     // ImGui_ImplVulkan_RemoveTexture(m_textureShadowmapDS[2]);
     // m_textureShadowmapDS[2] = ImGui_ImplVulkan_AddTexture(m_shadowmap.m_layerViews[2], VK_IMAGE_LAYOUT_GENERAL);
-
     // ImGui_ImplVulkan_RemoveTexture(m_textureShadowmapDS[3]);
     // m_textureShadowmapDS[3] = ImGui_ImplVulkan_AddTexture(m_shadowmap.m_layerViews[3], VK_IMAGE_LAYOUT_GENERAL);
-
 
     // for (uint32_t i = 0 ; i < m_shadowmap.m_layerViews.size() - 1 ; ++i ) {
     //     auto& ds = m_textureShadowmapDS[i];
@@ -461,7 +451,6 @@ void WorldRenderer::onResize(int32_t width, int32_t height) {
     // }
 
     // m_textureDepth = Texture(width, height, GL_DEPTH_COMPONENT32F, GL_LINEAR, GL_LINEAR, GL_CLAMP_TO_BORDER); // floating point buffer needed for reversed depth
-    // m_framebuffer.attachTexture(m_textureDepth._texture, GL_DEPTH_ATTACHMENT);
 }
 
 void WorldRenderer::update() {
@@ -582,22 +571,12 @@ void WorldRenderer::renderTerrain(
 
             vkCmdDrawIndirect(cb, slot_opaque.buffer, slot_opaque.offset, commands_opaque.size(), sizeof(VkDrawIndirectCommand));
 
+            // translucent //
+            if (!drawTranslucent) return;
+
             vkCmdDrawIndirect(cb, slot_translucent.buffer, slot_translucent.offset, commands_translucent.size(), sizeof(VkDrawIndirectCommand));
         }
     });
-
-    // // translucent //
-    // if (!drawTranslucent) return;
-
-    // glEnable(GL_BLEND);
-    // // glDisable(GL_DEPTH_TEST);
-    // // glDepthMask(GL_FALSE);
-    // glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-
-    // glMultiDrawElementsIndirect(GL_TRIANGLES, GL_UNSIGNED_INT, (const void *)0, commands_translucent.size(), 0);
-    // glDisable(GL_BLEND);
-    // // glEnable(GL_DEPTH_TEST);
-    // // glDepthMask(GL_TRUE);
 }
 
 void WorldRenderer::renderEntities() const
