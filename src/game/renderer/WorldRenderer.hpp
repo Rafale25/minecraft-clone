@@ -87,8 +87,12 @@ public:
     Buffer m_cubemapBufferVertex{};
 
     Pipeline m_pipelineShadowmap{};
-    // DescriptorSetLayout m_descLayoutShadowmap{};
-    // DescriptorSet m_descriptorSetShadowmap{};
+
+    DescriptorSetLayout m_descLayoutVolumetrics{};
+    DescriptorSet m_descriptorSetVolumetrics{};
+    Pipeline m_pipelineVolumetrics{};
+
+    // ankerl::unordered_dense::map<std::string, Pipeline> m_pipelines;
 
     Sampler m_sampler{};
     DescriptorSetLayout m_descLayoutCube{};
@@ -107,7 +111,8 @@ public:
 
     VkDescriptorSet m_textureShadowmapDS[4] { VK_NULL_HANDLE, VK_NULL_HANDLE, VK_NULL_HANDLE, VK_NULL_HANDLE };
 
-
+    Buffer m_fullscreenquadVertices;
+    Buffer m_fullscreenquadIndices;
     // Texture m_textureDepth;
 
     // m_meshQuadFullscreen

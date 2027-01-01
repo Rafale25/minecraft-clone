@@ -100,7 +100,8 @@ bool isInShadow(Sampler2DArray shadowMap, float4x4 viewMatrix, float3 fragWorldP
     float3 projCoords = fragPosLightSpace.xyz / fragPosLightSpace.w;
 
     // transform to [0,1] range
-    projCoords = projCoords * 0.5 + 0.5;
+    // projCoords = projCoords * 0.5 + 0.5;
+    projCoords.xy = float2(projCoords.x * 0.5 + 0.5, 0.5 - projCoords.y * 0.5);
 
     // keep the shadow at 0.0 when outside the far_plane region of the light's frustum.
     if (projCoords.z > 1.0)

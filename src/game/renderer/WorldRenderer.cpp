@@ -64,7 +64,7 @@ WorldRenderer::WorldRenderer() {
         .setCullMode(VK_CULL_MODE_BACK_BIT)
         .build();
 
-    Geometry::cube(m_cubemapBufferVertex, glm::vec3(100.0f), glm::vec3(0.0f));
+    Geometry::cube(m_cubemapBufferVertex, glm::vec3(1000.0f), glm::vec3(0.0f));
 
     m_pipelineSkybox = GraphicsPipelineBuilder{}
         .setShaders("skybox", RESSOURCE_PATH "shaders/skybox.slang")
@@ -90,6 +90,29 @@ WorldRenderer::WorldRenderer() {
         .setPolygonMode(VK_POLYGON_MODE_FILL)
         .setCullMode(VK_CULL_MODE_NONE)
         .build();
+
+    m_descLayoutVolumetrics
+        .add({ .binding = 0, .count = 1, .type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .flags = VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT })
+        .add({ .binding = 1, .count = 1, .type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .flags = VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT})
+        .build();
+
+    m_descriptorSetVolumetrics.create(m_descLayoutVolumetrics);
+    m_descriptorSetVolumetrics.writeCombined(0, 0, m_textureWorldPosition.imageView, m_textureWorldPosition.sampler);
+    m_descriptorSetVolumetrics.writeCombined(1, 0, m_shadowmap.m_depthTextureArray.imageView, m_shadowmap.m_depthTextureArray.sampler);
+
+    m_pipelineVolumetrics = GraphicsPipelineBuilder{}
+        .setShaders("volumetrics", RESSOURCE_PATH "shaders/volumetrics.slang")
+        .addColorAttachmentFormat(m_textureVolumetrics.imageCI.format)
+        .addVertexBinding(0, sizeof(float) * 5)
+        .addVertexAttribute(0, 0, VK_FORMAT_R32G32B32_SFLOAT, 0)
+        .addVertexAttribute(1, 0, VK_FORMAT_R32G32_SFLOAT, sizeof(float) * 3)
+        .addDescriptorLayout(m_descriptorSetVolumetrics.getLayout())
+        .setTopology(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST)
+        .setPolygonMode(VK_POLYGON_MODE_FILL)
+        .setCullMode(VK_CULL_MODE_NONE)
+        .build();
+
+    Geometry::quadFullscreen(m_fullscreenquadVertices, m_fullscreenquadIndices);
 
     {
         auto& shaderData = GlobalState::Get().shaderData;
@@ -148,6 +171,10 @@ void WorldRenderer::render(const Camera &camera) {
     std::vector<VkDrawIndirectCommand> commands_opaque;
     std::vector<VkDrawIndirectCommand> commands_translucent;
 
+    // Wait for gpu to finish with previous frame becore overwriting data
+    // TODO: replace this with something more efficient
+    vkDeviceWaitIdle(ctx.getDevice());
+
     m_linearBufferAllocator.reset();
 
     auto& shaderData = globalState.shaderData;
@@ -179,7 +206,6 @@ void WorldRenderer::render(const Camera &camera) {
         shaderData.sunDotAngle = sun_dot_angle;
         shaderData.sunDirection = glm::vec4(sunDirection, 0);
         shaderData.sunQuaternionRotation = glm::vec4(sunQuat.x, sunQuat.y, sunQuat.z, sunQuat.w);
-        // shaderData.lightSpaceMatrix = m_shadowmap.m_lightSpaceMatrix;
         shaderData.shadow_bias = m_shadowmap.m_shadowBias;
         shaderData.cascadePlaneDistances = *(glm::vec4*)m_shadowmap.shadowCascadeLevels.data();
 
@@ -221,6 +247,13 @@ void WorldRenderer::render(const Camera &camera) {
             { .loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE,
             .storeOp = VK_ATTACHMENT_STORE_OP_NONE
             });
+
+    auto passVolumetric = RenderPass()
+        .defaultViewportScissor()
+        .setExtents(m_textureVolumetrics.imageCI.extent.width, m_textureVolumetrics.imageCI.extent.height)
+        .color(
+            m_textureVolumetrics,
+            { .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR });
 
     if (shaderData.shadows_enabled)
     { // SHADOWMAP //
@@ -319,8 +352,26 @@ void WorldRenderer::render(const Camera &camera) {
         renderEntities();
     }
 
-    // // Raymarch volumetric lighting at low res
-    // {
+    // Raymarch volumetric lighting at low res
+    {
+        passVolumetric.execute([&]() {
+            VkDeviceSize _vOffset{ 0 };
+
+            {
+                // Cubemap
+                vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipelineVolumetrics.pipeline);
+                m_descriptorSetVolumetrics.bind(cb, m_pipelineVolumetrics.layout);
+
+                vkCmdBindVertexBuffers(cb, 0, 1, &m_fullscreenquadVertices.buffer, &_vOffset);
+                vkCmdBindVertexBuffers(cb, 0, 1, &m_fullscreenquadVertices.buffer, &_vOffset);
+                vkCmdBindIndexBuffer(cb, m_fullscreenquadIndices.buffer, 0, VK_INDEX_TYPE_UINT16);
+
+                globalState.uniformBuffer.pushConstant(m_pipelineVolumetrics.layout, VkShaderStageFlagBits(VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT));
+
+                vkCmdDrawIndexed(cb, 6, 1, 0, 0, 0);
+            }
+        });
+
     //     ScopedTaskGPU("Volumetrics");
 
     //     m_framebufferVolumetrics.bind();
@@ -337,7 +388,7 @@ void WorldRenderer::render(const Camera &camera) {
     //     shader_volumetrics.setInt("u_shadowmap", 3);
 
     //     m_quadFS.draw();
-    // }
+    }
 
     // glViewport(0, 0, m_framebufferWidth, m_framebufferHeight);
 
@@ -416,6 +467,7 @@ void WorldRenderer::onResize(int32_t width, int32_t height) {
 
     m_textureWorldPosition.destroy();
     m_textureWorldPosition.create(VK_FORMAT_R32G32B32A32_SFLOAT, width, height, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, VK_IMAGE_ASPECT_COLOR_BIT);
+    m_textureWorldPosition.createSampler();
 
     m_textureNormals.destroy();
     m_textureNormals.create(VK_FORMAT_R32G32B32A32_SFLOAT, width, height, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, VK_IMAGE_ASPECT_COLOR_BIT);
@@ -432,8 +484,9 @@ void WorldRenderer::onResize(int32_t width, int32_t height) {
     ImGui_ImplVulkan_RemoveTexture(m_textureVolumetricsDS);
     m_textureVolumetricsDS = ImGui_ImplVulkan_AddTexture(m_textureVolumetrics.imageView, VK_IMAGE_LAYOUT_GENERAL);
 
-    ImGui_ImplVulkan_RemoveTexture(m_textureColorDS);
-    m_textureColorDS = ImGui_ImplVulkan_AddTexture(m_textureColor.imageView, VK_IMAGE_LAYOUT_GENERAL);
+    if (m_descriptorSetVolumetrics.getLayout() != VK_NULL_HANDLE)
+        m_descriptorSetVolumetrics.writeCombined(0, 0, m_textureWorldPosition.imageView, m_textureWorldPosition.sampler);
+
 
     // ImGui_ImplVulkan_RemoveTexture(m_textureShadowmapDS[0]);
     // m_textureShadowmapDS[0] = ImGui_ImplVulkan_AddTexture(m_shadowmap.m_layerViews[0], VK_IMAGE_LAYOUT_GENERAL);
@@ -549,10 +602,6 @@ void WorldRenderer::renderTerrain(
     auto& globalState = GlobalState::Get();
     auto cb = ctx.getCommandBuffer();
 
-    // Wait for gpu to finish with previous frame becore overwriting data
-    // TODO: replace this with something more efficient
-    vkDeviceWaitIdle(ctx.getDevice());
-
     auto slot_opaque = m_linearBufferAllocator.allocate(commands_opaque.data(), sizeof(commands_opaque[0]) * commands_opaque.size());
     auto slot_translucent = m_linearBufferAllocator.allocate(commands_translucent.data(), sizeof(commands_translucent[0]) * commands_translucent.size());
 
@@ -571,7 +620,6 @@ void WorldRenderer::renderTerrain(
 
             vkCmdDrawIndirect(cb, slot_opaque.buffer, slot_opaque.offset, commands_opaque.size(), sizeof(VkDrawIndirectCommand));
 
-            // translucent //
             if (!drawTranslucent) return;
 
             vkCmdDrawIndirect(cb, slot_translucent.buffer, slot_translucent.offset, commands_translucent.size(), sizeof(VkDrawIndirectCommand));
