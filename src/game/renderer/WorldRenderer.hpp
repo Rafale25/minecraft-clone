@@ -60,7 +60,7 @@ private:
         int32_t cascade = 0
     );
 
-    void renderEntities(const Camera &camera, const ShaderProgram& program) const;
+    void renderEntities() const;
 
     glm::vec3 getSunDirection() const;
     glm::quat getSunQuaternionRotation() const;

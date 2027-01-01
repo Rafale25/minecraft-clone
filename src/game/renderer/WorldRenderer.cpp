@@ -319,10 +319,10 @@ void WorldRenderer::render(const Camera &camera) {
     //     // glDepthFunc(GL_LESS); // used for depth prepass
     // }
 
-    // {
-    //     ScopedTaskGPU("entities");
-    //     renderEntities(camera, _shaders.at("mesh"));
-    // }
+    {
+        // ScopedTaskGPU("entities");
+        renderEntities();
+    }
 
     // DebugDraw::instance().drawAndFlush(Context::instance().getCommandBuffer(), view_projection);
 
@@ -535,15 +535,14 @@ void WorldRenderer::generateDrawCommands(
             });
         }
 
-        // if (mesh.slot_vertices_translucent.start != -1) {
-        //     commands_translucent.push_back({
-        //         (uint32_t)(mesh.slot_vertices_translucent.size / VERTEX_SIZE - ChunkMesh::BASE_SIZE) * 6, // one face if 2 triangles, 6 vertices
-        //         1u,
-        //         0u,
-        //         0, // don't need it first vertex so set it at 0 to avoid crash/bug
-        //         (uint32_t)(mesh.slot_vertices_translucent.start / VERTEX_SIZE), // pass first vertex information by using this field that get sent to gl_BaseInstance
-        //     });
-        // }
+        if (mesh.slot_vertices_translucent.start != -1) {
+            commands_translucent.push_back({
+                .vertexCount    = (uint32_t)(mesh.slot_vertices_translucent.size / VERTEX_SIZE - ChunkMesh::BASE_SIZE) * 6, // one face if 2 triangles, 6 vertices, -2 for header chunkpos
+                .instanceCount = 1u,
+                .firstVertex    = 0u,
+                .firstInstance = (uint32_t)(mesh.slot_vertices_translucent.start / VERTEX_SIZE), // pass first vertex information by using this field that get sent to gl_BaseInstance
+            });
+        }
 
         ++m_chunksDrawn;
     }
@@ -565,7 +564,8 @@ void WorldRenderer::renderTerrain(
     // TODO: replace this with something more efficient
     vkDeviceWaitIdle(ctx.getDevice());
 
-    auto slot = m_linearBufferAllocator.allocate(commands_opaque.data(), sizeof(commands_opaque[0]) * commands_opaque.size());
+    auto slot_opaque = m_linearBufferAllocator.allocate(commands_opaque.data(), sizeof(commands_opaque[0]) * commands_opaque.size());
+    auto slot_translucent = m_linearBufferAllocator.allocate(commands_translucent.data(), sizeof(commands_translucent[0]) * commands_translucent.size());
 
     renderpass.execute([&]() {
         VkDeviceSize _vOffset{ 0 };
@@ -580,7 +580,9 @@ void WorldRenderer::renderTerrain(
                 .add(&cascade, sizeof(uint32_t))
                 .push(pipeline.layout);
 
-            vkCmdDrawIndirect(cb, slot.buffer, slot.offset, commands_opaque.size(), sizeof(VkDrawIndirectCommand));
+            vkCmdDrawIndirect(cb, slot_opaque.buffer, slot_opaque.offset, commands_opaque.size(), sizeof(VkDrawIndirectCommand));
+
+            vkCmdDrawIndirect(cb, slot_translucent.buffer, slot_translucent.offset, commands_translucent.size(), sizeof(VkDrawIndirectCommand));
         }
     });
 
@@ -598,14 +600,12 @@ void WorldRenderer::renderTerrain(
     // // glDepthMask(GL_TRUE);
 }
 
-void WorldRenderer::renderEntities(const Camera &camera, const ShaderProgram& program) const
+void WorldRenderer::renderEntities() const
 {
-    // program.use();
-
-    // for (const auto& entity : World::instance().m_entities) {
-    //     program.setMat4("u_modelMatrix", entity.smoothTransform.getMatrix());
-    //     entity.draw();
-    // }
+    for (const auto& entity : World::instance().m_entities) {
+        // entity.smoothTransform.getMatrix()
+        DebugDraw::instance().drawCube(entity.smoothTransform.position, 1.0f, glm::vec3(1, 0, 0));
+    }
 }
 
 glm::vec3 WorldRenderer::getSunDirection() const

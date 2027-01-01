@@ -487,13 +487,13 @@ void GameView::onKeyPress(int key)
     }
 
     // toggle flight when double pressing space
-    // if (key == GLFW_KEY_SPACE) {
-    //     double t = glfwGetTime();
-    //     if (t - m_lastJumpPress < 0.25f) {
-    //         m_freeCamEnabled = !m_freeCamEnabled;
-    //     }
-    //     m_lastJumpPress = t;
-    // }
+    if (key == GLFW_KEY_SPACE) {
+        double t = glfwGetTime();
+        if (t - m_lastJumpPress < 0.25f) {
+            m_freeCamEnabled = !m_freeCamEnabled;
+        }
+        m_lastJumpPress = t;
+    }
 
     // if (key == GLFW_KEY_R) {
     //     for (auto& [_, program]: m_worldRenderer._shaders) {
