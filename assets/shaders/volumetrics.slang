@@ -55,5 +55,4 @@ float4 main(VSOutput input) {
     float3 finalColor = sunColor * volumetric_light;
 
     return float4(finalColor, 1.0);
-    // return float4(input.texcoord, 0.0, 1.0);
 }

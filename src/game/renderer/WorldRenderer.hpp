@@ -67,7 +67,6 @@ private:
 
 public:
     Shadowmap m_shadowmap{2048};
-    // GLuint m_textureView[4]{};
 
     float m_maxShadowDistance = 350.0f;
     float m_sunRotation = glm::radians(90.0f);
@@ -114,10 +113,6 @@ public:
     Buffer m_fullscreenquadVertices;
     Buffer m_fullscreenquadIndices;
     // Texture m_textureDepth;
-
-    // m_meshQuadFullscreen
-    // Mesh m_quadFS = Geometry::quad_2d();
-    // Mesh _skybox_cube = Geometry::cube(glm::vec3(1000.0f), glm::vec3(0.0f)); // make it big to avoid clipping with high FOV (>120)
 
     // std::unordered_map<std::string, ShaderProgram> _shaders = {
     //     {"cube",                {RESSOURCE_PATH "shaders/cube.vs",              RESSOURCE_PATH "shaders/cube.fs"            }},

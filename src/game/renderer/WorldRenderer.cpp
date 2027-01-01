@@ -83,8 +83,6 @@ WorldRenderer::WorldRenderer() {
     m_pipelineShadowmap = GraphicsPipelineBuilder{}
         .setShaders("shadowmapping", RESSOURCE_PATH "shaders/cube_depth_only.slang")
         .setDepthAttachmentFormat(m_shadowmap.m_depthTextureArray.imageCI.format)
-        .addVertexBinding(0, sizeof(float) * 3)
-        .addVertexAttribute(0, 0, VK_FORMAT_R32G32B32_SFLOAT, 0)
         .addDescriptorLayout(m_descriptorSetCube.getLayout())
         .setTopology(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST)
         .setPolygonMode(VK_POLYGON_MODE_FILL)
@@ -92,8 +90,8 @@ WorldRenderer::WorldRenderer() {
         .build();
 
     m_descLayoutVolumetrics
-        .add({ .binding = 0, .count = 1, .type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .flags = VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT })
-        .add({ .binding = 1, .count = 1, .type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .flags = VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT})
+        .add({ .binding = 0, .count = 1, .type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER })
+        .add({ .binding = 1, .count = 1, .type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER })
         .build();
 
     m_descriptorSetVolumetrics.create(m_descLayoutVolumetrics);
@@ -128,18 +126,6 @@ WorldRenderer::WorldRenderer() {
         shaderData.cascadeCount = 4;
         shaderData.shadows_enabled = 1;
     }
-
-    // Note: For imgui with opengl
-    // glGenTextures(m_uniformParameters.cascadeCount, m_textureView);
-    // for (int i = 0 ; i < m_uniformParameters.cascadeCount ; ++i) {
-    //     glTextureView(
-    //         m_textureView[i], GL_TEXTURE_2D,
-    //         m_shadowmap.m_depthTextureArray, GL_DEPTH_COMPONENT32F,
-    //         0, 1, i, 1
-    //     );
-    //     constexpr GLint rgba[4] = { GL_RED, GL_RED, GL_RED, GL_ONE };
-    //     glTextureParameteriv(m_textureView[i], GL_TEXTURE_SWIZZLE_RGBA, (GLint*)&rgba); // to make the texture grayscale in imgui
-    // }
 }
 
 WorldRenderer::~WorldRenderer() {

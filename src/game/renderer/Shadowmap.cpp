@@ -9,7 +9,7 @@
 Shadowmap::Shadowmap(int32_t shadowmap_size):
     _shadowmap_size(shadowmap_size)
 {
-    const uint32_t layerCount = shadowCascadeLevels.size() + 1;
+    const uint32_t layerCount = shadowCascadeLevels.size();
     m_layerViews.resize(layerCount);
 
     m_depthTextureArray.create(
@@ -49,8 +49,7 @@ Shadowmap::Shadowmap(int32_t shadowmap_size):
 }
 
 Shadowmap::~Shadowmap() {
-    const uint32_t layerCount = shadowCascadeLevels.size() + 1;
-    for (uint32_t i = 0; i < layerCount; ++i) {
+    for (uint32_t i = 0; i < shadowCascadeLevels.size(); ++i) {
         vkDestroyImageView(Context::instance().getDevice(), m_layerViews[i], nullptr);
     };
 }
@@ -150,7 +149,7 @@ std::vector<glm::mat4> Shadowmap::getLightSpaceMatrices(const Camera& camera)
     const auto viewMatrix = camera.getView();
 
     std::vector<glm::mat4> ret;
-    for (size_t i = 0; i < shadowCascadeLevels.size() + 1; ++i)
+    for (size_t i = 0; i < shadowCascadeLevels.size() ; ++i)
     {
         if (i == 0)
         {
