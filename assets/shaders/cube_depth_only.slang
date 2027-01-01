@@ -58,10 +58,11 @@ struct PC {
 
 #define u pc.u
 
+static const int32_t indices[6] = { 0, 2, 1, 0, 3, 2};
+
 [shader("vertex")]
 VSOutput main(VSInput input) {
     uint64_t* blockFacesData = u.blocks_faces;
-    float4* chunkPositions = u.chunk_positions;
 
     int* header = ((int*)blockFacesData) + input.baseInstance * 2; // *2: one uint64 = two ints
     float3 chunkPos = float3(header[0], header[1], header[2]) * u.chunkSize;
@@ -78,10 +79,7 @@ VSOutput main(VSInput input) {
     int texture_id  = int((data >> 21) & 511);
 
     int offset = (orientation == 1 || orientation == 3) ? 4 : 0;
-    int vertex_index = (input.vertexID % 4) + offset;
-
-    // bool flip = (ao[0] + ao[2]) > (ao[1] + ao[3]);
-    // const int2[8] model = flip ? model_face : model_face_flipped;
+    int vertex_index = indices[input.vertexID % 6] + offset;
 
     int2 uv = model_face[vertex_index];
     float3 model_offset;
@@ -96,10 +94,7 @@ VSOutput main(VSInput input) {
     }
 
     float3 worldPos = chunkPos + block_pos + model_offset;
-    // float4 position = mul(u.lightSpaceMatrix, float4(worldPos, 1.0));
     float4 position = mul(u.lightSpaceMatrices[pc.cascade], float4(worldPos, 1.0));
-    // float4 position = float4(worldPos, 1.0);
-
 
     VSOutput output;
     output.position = position;

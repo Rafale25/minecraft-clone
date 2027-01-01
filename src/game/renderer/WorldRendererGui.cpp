@@ -18,7 +18,7 @@ void WorldRenderer::imguiRender()
 
     ImGui::Checkbox("Wireframe", &m_wireframeEnabled);
 
-    const int32_t MULT = 30;
+    const int32_t MULT = 60;
 
     ImGui::Begin("gBuffer");
     ImGui::Image((ImTextureID)m_textureColorDS, ImVec2(16*MULT, 9*MULT));

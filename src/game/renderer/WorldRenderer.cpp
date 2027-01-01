@@ -33,24 +33,7 @@ WorldRenderer::WorldRenderer() {
 
     onResize(ctx.width(), ctx.height());
 
-    m_linearBufferAllocator.create(sizeof(VkDrawIndexedIndirectCommand) * MAX_COMMANDS, VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT);
-
-    m_ssboChunkPositions.create(sizeof(float)*4 * MAX_COMMANDS, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
-    m_ssboChunkElementBuffer.create(sizeof(uint32_t) * CHUNK_BLOCK_COUNT * 6 * 6, VK_BUFFER_USAGE_INDEX_BUFFER_BIT);
-
-    uint32_t* dst = static_cast<uint32_t*>(m_ssboChunkElementBuffer.getMappedPtr());
-
-    for (int i = 0 ; i < CHUNK_BLOCK_COUNT * 6 * 6 ; i += 6) {
-        dst[i + 0] = i + 0;
-        dst[i + 1] = i + 2;
-        dst[i + 2] = i + 1;
-
-        dst[i + 3] = i + 0;
-        dst[i + 4] = i + 3;
-        dst[i + 5] = i + 2;
-    }
-    // Needed if memory is not coherent
-    // vmaFlushAllocation(ctx.getVmaAllocator(), m_ssboChunkElementBuffer.allocation, 0, sizeof(uint32_t) * CHUNK_BLOCK_COUNT * 6 * 6);
+    m_linearBufferAllocator.create(sizeof(VkDrawIndirectCommand) * MAX_COMMANDS, VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT);
 
     BlockTextureManager::loadAllTextures();
 
@@ -162,8 +145,8 @@ void WorldRenderer::render(const Camera &camera) {
         m_shadowCamera = dynamic_cast<const FPSCamera &>(camera);
     }
 
-    std::vector<VkDrawIndexedIndirectCommand> commands_opaque;
-    std::vector<VkDrawIndexedIndirectCommand> commands_translucent;
+    std::vector<VkDrawIndirectCommand> commands_opaque;
+    std::vector<VkDrawIndirectCommand> commands_translucent;
 
     m_linearBufferAllocator.reset();
 
@@ -201,7 +184,6 @@ void WorldRenderer::render(const Camera &camera) {
         shaderData.cascadePlaneDistances = *(glm::vec4*)m_shadowmap.shadowCascadeLevels.data();
 
         shaderData.blocks_faces = m_bufferAllocatorVertices.m_buffer.deviceAddress;
-        shaderData.chunk_positions = m_ssboChunkPositions.deviceAddress;
 
         m_shadowmap.setSunDir(getSunDirection());
         const auto lightSpaceMatrices = m_shadowmap.getLightSpaceMatrices(m_shadowCamera);
@@ -526,8 +508,8 @@ void WorldRenderer::allocateVAOforWaitingChunks() {
 }
 
 void WorldRenderer::generateDrawCommands(
-    std::vector<VkDrawIndexedIndirectCommand>& commands_opaque,
-    std::vector<VkDrawIndexedIndirectCommand>& commands_translucent,
+    std::vector<VkDrawIndirectCommand>& commands_opaque,
+    std::vector<VkDrawIndirectCommand>& commands_translucent,
     const glm::mat4 &view_projection,
     bool use_frustum_culling
 ) {
@@ -546,10 +528,9 @@ void WorldRenderer::generateDrawCommands(
 
         if (mesh.slot_vertices.start != -1) {
             commands_opaque.push_back({
-                .indexCount    = (uint32_t)(mesh.slot_vertices.size / VERTEX_SIZE - ChunkMesh::BASE_SIZE) * 6, // one face if 2 triangles, 6 vertices, -2 for header chunkpos
+                .vertexCount    = (uint32_t)(mesh.slot_vertices.size / VERTEX_SIZE - ChunkMesh::BASE_SIZE) * 6, // one face if 2 triangles, 6 vertices, -2 for header chunkpos
                 .instanceCount = 1u,
-                .firstIndex    = 0u,
-                .vertexOffset  = 0, // don't need it first vertex so set it at 0 to avoid crash/bug
+                .firstVertex    = 0u,
                 .firstInstance = (uint32_t)(mesh.slot_vertices.start / VERTEX_SIZE), // pass first vertex information by using this field that get sent to gl_BaseInstance
             });
         }
@@ -571,8 +552,8 @@ void WorldRenderer::generateDrawCommands(
 void WorldRenderer::renderTerrain(
     RenderPass& renderpass,
     Pipeline& pipeline,
-    const std::vector<VkDrawIndexedIndirectCommand>& commands_opaque,
-    const std::vector<VkDrawIndexedIndirectCommand>& commands_translucent,
+    const std::vector<VkDrawIndirectCommand>& commands_opaque,
+    const std::vector<VkDrawIndirectCommand>& commands_translucent,
     bool drawTranslucent,
     int32_t cascade
 ) {
@@ -592,8 +573,6 @@ void WorldRenderer::renderTerrain(
             vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline.pipeline);
             m_descriptorSetCube.bind(cb, pipeline.layout);
 
-            vkCmdBindIndexBuffer(cb, m_ssboChunkElementBuffer.buffer, 0, VK_INDEX_TYPE_UINT32);
-
             auto address = globalState.uniformBuffer.getAddress();
 
             PushConstants(cb)
@@ -601,7 +580,7 @@ void WorldRenderer::renderTerrain(
                 .add(&cascade, sizeof(uint32_t))
                 .push(pipeline.layout);
 
-            vkCmdDrawIndexedIndirect(cb, slot.buffer, slot.offset, commands_opaque.size(), sizeof(VkDrawIndexedIndirectCommand));
+            vkCmdDrawIndirect(cb, slot.buffer, slot.offset, commands_opaque.size(), sizeof(VkDrawIndirectCommand));
         }
     });
 

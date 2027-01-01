@@ -46,16 +46,16 @@ private:
     void setDefaultRenderState();
 
     void generateDrawCommands(
-        std::vector<VkDrawIndexedIndirectCommand>& commands_opaque,
-        std::vector<VkDrawIndexedIndirectCommand>& commands_translucent,
+        std::vector<VkDrawIndirectCommand>& commands_opaque,
+        std::vector<VkDrawIndirectCommand>& commands_translucent,
         const glm::mat4 &view_projection,
         bool use_frustum_culling);
 
     void renderTerrain(
         RenderPass& renderpass,
         Pipeline& pipeline,
-        const std::vector<VkDrawIndexedIndirectCommand>& commands_opaque,
-        const std::vector<VkDrawIndexedIndirectCommand>& commands_translucent,
+        const std::vector<VkDrawIndirectCommand>& commands_opaque,
+        const std::vector<VkDrawIndirectCommand>& commands_translucent,
         bool drawTranslucent = true,
         int32_t cascade = 0
     );
@@ -66,7 +66,7 @@ private:
     glm::quat getSunQuaternionRotation() const;
 
 public:
-    Shadowmap m_shadowmap{4096};
+    Shadowmap m_shadowmap{2048};
     // GLuint m_textureView[4]{};
 
     float m_maxShadowDistance = 350.0f;
@@ -107,7 +107,6 @@ public:
 
     VkDescriptorSet m_textureShadowmapDS[4] { VK_NULL_HANDLE, VK_NULL_HANDLE, VK_NULL_HANDLE, VK_NULL_HANDLE };
 
-    LinearBufferAllocator m_linearBufferAllocator;
 
     // Texture m_textureDepth;
 
@@ -132,9 +131,7 @@ public:
 
     BufferAllocator m_bufferAllocatorVertices {"BufferAllocatorVertice", MAX_MEMORY, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT};
 
-    Buffer m_drawCommandBuffer;
-    Buffer m_ssboChunkPositions;
-    Buffer m_ssboChunkElementBuffer;
+    LinearBufferAllocator m_linearBufferAllocator;
 
     ThreadPool m_threadPool;
 
