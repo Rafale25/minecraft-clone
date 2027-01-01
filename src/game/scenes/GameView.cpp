@@ -103,6 +103,8 @@ GameView::GameView(): View()
     client.setCallbackChatMessage([&](const char* msg) {
         m_tchat.push_back(std::string(msg));
     });
+
+    DebugDraw::instance().init(VK_FORMAT_R8G8B8A8_UNORM, ctx.getDepthImageFormat());
 }
 
 GameView::~GameView() {
@@ -443,8 +445,11 @@ void GameView::onDraw(double time_since_start, float dt)
         m_worldRenderer.render(m_camera);
     }
 
-    DebugDraw::instance().drawAndFlush(cb, globalState.shaderData.projection_view, m_worldRenderer.m_textureColor.image, m_worldRenderer.m_textureColor.imageView);
-
+    DebugDraw::instance().drawAndFlush(cb,
+        globalState.shaderData.projection_view,
+        m_worldRenderer.m_textureColor.image,
+        m_worldRenderer.m_textureColor.imageView
+    );
 
     if (m_showDebugGui) {
         gui(dt);

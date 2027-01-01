@@ -340,6 +340,7 @@ void WorldRenderer::render(const Camera &camera) {
 
     // Raymarch volumetric lighting at low res
     {
+        // ScopedTaskGPU("Volumetrics");
         passVolumetric.execute([&]() {
             VkDeviceSize _vOffset{ 0 };
 
@@ -357,23 +358,6 @@ void WorldRenderer::render(const Camera &camera) {
                 vkCmdDrawIndexed(cb, 6, 1, 0, 0, 0);
             }
         });
-
-    //     ScopedTaskGPU("Volumetrics");
-
-    //     m_framebufferVolumetrics.bind();
-    //     glDisable(GL_DEPTH_TEST); // disable depth test so screen-space quad isn't discarded due to depth test.
-    //     glClear(GL_COLOR_BUFFER_BIT);
-    //     glViewport(0, 0, m_textureVolumetrics._width, m_textureVolumetrics._height);
-
-    //     glBindTextureUnit(1, m_textureWorldPosition._texture);
-    //     glBindTextureUnit(3, m_shadowmap.m_depthTextureArray);
-
-    //     const auto& shader_volumetrics = _shaders.at("volumetrics");
-    //     shader_volumetrics.use();
-    //     shader_volumetrics.setInt("worldPosTexture", 1);
-    //     shader_volumetrics.setInt("u_shadowmap", 3);
-
-    //     m_quadFS.draw();
     }
 
     // glViewport(0, 0, m_framebufferWidth, m_framebufferHeight);
